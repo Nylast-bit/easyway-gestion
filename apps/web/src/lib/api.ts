@@ -51,3 +51,11 @@ export const formatearDinero = (monto: number) =>
 // Fechas de calendario (YYYY-MM-DD) sin conversión de zona: 2026-11-01 → 01/11/2026.
 export const formatearDia = (fecha: string | null | undefined) =>
   fecha ? fecha.split('-').reverse().join('/') : 'Sin fecha';
+
+// Fecha y hora en RD (último reporte de un GPS, caducidad de un enlace): 21/11/2026 9:10 a. m.
+export const formatearFechaHora = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Sin fecha';
+
+// Vencimientos de WhatsGPS: "2099-…" es su valor por defecto cuando el equipo no vence (licencia sin caducidad).
+export const formatearVencimiento = (dia: string | null | undefined) =>
+  !dia ? 'Sin fecha' : dia.startsWith('2099') ? 'Sin vencimiento' : formatearDia(dia);

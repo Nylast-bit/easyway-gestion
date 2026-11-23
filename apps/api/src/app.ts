@@ -24,17 +24,21 @@ import { crearRutasAuditoria } from './negocio/auditoria';
 import { crearRutasImportacion } from './importacion/rutas';
 import { crearRutasCampo } from './negocio/campo';
 import { crearRutasAprobaciones, crearRutasCostos } from './negocio/aprobaciones';
+import { crearRutasEstadosGps, crearRutasPublicas, crearRutasUbicacion } from './negocio/ubicacion';
+import { conMemoria, type PlataformaGps } from './whatsgps/cliente';
 
 export interface DependenciasApp {
   bd: BaseDatos;
   enviador: EnviadorCorreo;
   almacen: AlmacenArchivos;
   produccion: boolean;
+  /** WhatsGPS; null si no hay credenciales (las rutas que lo usan responden 503). */
+  plataformaGps?: PlataformaGps | null;
   reloj?: () => Date;
 }
 
 // Fábrica sin efectos: el servidor y las pruebas inyectan BD, correo, almacén y reloj.
-export function crearApp({ bd, enviador, almacen, produccion, reloj = () => new Date() }: DependenciasApp) {
+export function crearApp({ bd, enviador, almacen, produccion, plataformaGps = null, reloj = () => new Date() }: DependenciasApp) {
   const autenticacion = crearServicioAutenticacion(bd, enviador, reloj);
   const sesion = requerirSesion(autenticacion, produccion);
   const admin = requerirRol('admin');
@@ -53,6 +57,8 @@ export function crearApp({ bd, enviador, almacen, produccion, reloj = () => new 
   // Admin y técnicos; cada ruta aplica el aislamiento por ficha de técnico.
   for (const prefijo of ['/instalaciones', '/fotos', '/tipos-servicio', '/campo']) proteger(prefijo, sesion);
 
+  // Sin sesión a propósito: /publico/ubicacion/:token se autoriza con un token aleatorio que caduca y se puede revocar.
+
   app.get('/salud', c => c.json({ estado: 'ok' }));
   app.route('/auth', crearRutasAutenticacion(autenticacion, produccion));
   app.route('/usuarios', crearRutasUsuarios(bd));
@@ -60,6 +66,9 @@ export function crearApp({ bd, enviador, almacen, produccion, reloj = () => new 
   app.route('/clientes', crearRutasPersonas(bd, clientes, 'Cliente'));
   app.route('/tecnicos', crearRutasPersonas(bd, tecnicos, 'Técnico'));
   app.route('/vehiculos', crearRutasVehiculos(bd, reloj, almacen));
+  app.route('/vehiculos', crearRutasUbicacion(bd, reloj, plataformaGps));
+  // Antes que /gps/:id para que "estados" no se lea como un id.
+  app.route('/gps', crearRutasEstadosGps(reloj, plataformaGps));
   app.route('/gps', crearRutasGps(bd, reloj));
   app.route('/simcards', crearRutasSimcards(bd));
   app.route('/instalaciones', crearRutasInstalaciones(bd));
@@ -75,8 +84,10 @@ export function crearApp({ bd, enviador, almacen, produccion, reloj = () => new 
   app.route('/auditoria', crearRutasAuditoria(bd));
   app.route('/importaciones', crearRutasImportacion(bd, reloj));
   app.route('/campo', crearRutasCampo(bd));
-  app.route('/aprobaciones', crearRutasAprobaciones(bd, reloj));
+  app.route('/aprobaciones', crearRutasAprobaciones(bd, reloj, plataformaGps));
   app.route('/costos-tecnicos', crearRutasCostos(bd, reloj));
+  // El enlace público se refresca solo: cada equipo se consulta a WhatsGPS como mucho cada 20 s.
+  app.route('/publico', crearRutasPublicas(bd, reloj, almacen, plataformaGps ? conMemoria(plataformaGps, 20_000, reloj) : null));
 
   // Enlaces firmados del almacén local (desarrollo): la firma con caducidad es la autorización.
   const { leerFirmado } = almacen;

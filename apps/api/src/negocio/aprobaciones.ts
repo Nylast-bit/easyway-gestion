@@ -11,7 +11,10 @@ import { leerId } from '../http/erroresBd';
 import { ErrorHttp, leerJson } from '../http/validacion';
 import { registrarAuditoria } from './auditoria';
 import { asignarGpsAVehiculo, asignarSimcardAGps, cerrarAsignacionVehiculoDeGps } from './asignaciones';
-import { describirVehiculo, listarTrabajos, resumenCostos } from './campo';
+import { describirVehiculo, listarTrabajos, resumenCostos, ubicacionDe } from './campo';
+import type { PlataformaGps } from '../whatsgps/cliente';
+import { comprobarInstalacion } from '../whatsgps/comprobar';
+import { consultarPlataforma, exigirPlataforma } from './ubicacion';
 
 // Qué hace cada tipo de servicio sobre el inventario al aprobarse.
 type Efecto = 'instalar' | 'retirar' | 'cambiar_sim' | 'ninguno';
@@ -23,9 +26,22 @@ function efectoDe(tipo: string): Efecto {
   return 'ninguno';
 }
 
-export function crearRutasAprobaciones(bd: BaseDatos, reloj: () => Date) {
+export function crearRutasAprobaciones(bd: BaseDatos, reloj: () => Date, plataforma: PlataformaGps | null = null) {
   return new Hono<Entorno>()
     .get('/', async c => c.json(await listarTrabajos(bd, [eq(instalaciones.aprobacion, 'Pendiente')], true)))
+    // Semáforo de WhatsGPS para decidir: ¿existe el IMEI, reporta y estaba donde el técnico registró el trabajo?
+    .get('/:id/comprobar', async c => {
+      const id = leerId(c);
+      const [fila] = await bd.select({ inst: instalaciones, imei: gps.imei }).from(instalaciones)
+        .leftJoin(gps, eq(gps.id, instalaciones.gps_id)).where(eq(instalaciones.id, id));
+      if (!fila) throw new ErrorHttp(404, 'Trabajo no encontrado');
+      const imei = fila.imei ?? (fila.inst.propuesta as PropuestaCampo | null)?.imei;
+      if (!imei) throw new ErrorHttp(409, 'El trabajo no tiene IMEI');
+      const resultado = await consultarPlataforma(comprobarInstalacion(exigirPlataforma(plataforma), {
+        imei, ubicacion: ubicacionDe(fila.inst), fechaTrabajo: fila.inst.fecha_instalacion,
+      }, reloj()));
+      return c.json(resultado);
+    })
     .post('/:id/aprobar', async c => {
       const id = leerId(c);
       const datos = await leerJson(c, esquemaAprobacion);
@@ -193,6 +209,19 @@ export function crearRutasCostos(bd: BaseDatos, reloj: () => Date) {
         if (anterior.pagado) throw new ErrorHttp(409, 'El costo ya está pagado; desmárcalo antes de cambiarlo');
         await tx.update(instalaciones).set({ costo_tecnico }).where(eq(instalaciones.id, id));
         await registrarAuditoria(tx, c.get('usuario'), 'cambiar_costo', 'instalacion', id, { antes: anterior.costo, despues: costo_tecnico });
+      });
+      return c.body(null, 204);
+    })
+    // Quita el costo de un trabajo aún no pagado: deja de figurar como pendiente de pago (el trabajo sigue aprobado).
+    .delete('/:id', async c => {
+      const id = leerId(c);
+      await bd.transaction(async tx => {
+        const [anterior] = await tx.select({ costo: instalaciones.costo_tecnico, pagado: instalaciones.costo_pagado_at, aprobacion: instalaciones.aprobacion })
+          .from(instalaciones).where(eq(instalaciones.id, id)).for('update');
+        if (!anterior || anterior.aprobacion !== 'Aprobada' || anterior.costo === null) throw new ErrorHttp(404, 'Costo pendiente no encontrado');
+        if (anterior.pagado) throw new ErrorHttp(409, 'El costo ya está pagado; desmárcalo antes de quitarlo');
+        await tx.update(instalaciones).set({ costo_tecnico: null }).where(eq(instalaciones.id, id));
+        await registrarAuditoria(tx, c.get('usuario'), 'quitar_costo', 'instalacion', id, { costo: anterior.costo });
       });
       return c.body(null, 204);
     });

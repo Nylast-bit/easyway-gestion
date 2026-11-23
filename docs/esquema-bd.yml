@@ -1,0 +1,438 @@
+# Esquema de la base de datos de EasyWay Gestión (PostgreSQL 16).
+# Fuente: apps/api/src/db/esquema.ts y migraciones 0000–0009 de apps/api/drizzle.
+# Solo estructura: no contiene datos de clientes.
+# Convenciones:
+#   - "id" es integer GENERATED ALWAYS AS IDENTITY salvo que se indique otra clave.
+#   - Todas las tablas tienen RLS activado sin políticas públicas (el backend usa el rol propietario).
+#   - Fechas con hora: timestamptz. Zona de negocio: America/Santo_Domingo. Moneda: DOP.
+#   - dinero = numeric(12,2).
+
+base_de_datos:
+  motor: postgresql
+  version: 16
+  migraciones:
+    herramienta: drizzle-kit
+    carpeta: apps/api/drizzle
+    ultima: 0009_clave_idempotencia_trabajos
+
+enums:
+  estado_gps: [Disponible, Instalado, Retirado, Dañado]
+  estado_simcard: [Disponible, Asignada, Suspendida, Vencida]
+  estado_instalacion: [En Proceso, Completado, Cancelado]
+  rol_usuario: [admin, tecnico]
+  tipo_cliente: [Particular, Empresa]
+  tipo_vehiculo: [Carro, Motor, Camión, Otro]
+  periodicidad_plan: [Mensual, Anual]
+  estado_servicio: [Activo, Suspendido, Cancelado]
+  estado_aprobacion: [Pendiente, Aprobada, Rechazada]
+  metodo_pago: [Efectivo, Transferencia, Tarjeta, Cheque, Otro]
+  estado_importacion: [Analizada, Confirmada, Revertida, Descartada]
+
+tablas:
+
+  # ───────────────────────── Catálogo de clientes e inventario ─────────────────────────
+
+  clientes:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      nombre: { tipo: text, nulo: false }
+      telefono: { tipo: text }
+      correo: { tipo: text }
+      tipo: { tipo: tipo_cliente, nulo: false, defecto: Particular }
+      documento: { tipo: text, nota: Cédula o RNC }
+      notas: { tipo: text }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+
+  tecnicos:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      nombre: { tipo: text, nulo: false }
+      telefono: { tipo: text }
+      correo: { tipo: text }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+
+  vehiculos:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      cliente_id: { tipo: integer, nulo: false, fk: clientes.id }
+      marca: { tipo: text }
+      modelo: { tipo: text }
+      año: { tipo: integer }
+      placa: { tipo: text }
+      chasis: { tipo: text }
+      color: { tipo: text }
+      tipo: { tipo: tipo_vehiculo, nulo: false, defecto: Carro }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      vehiculos_cliente_idx: [cliente_id]
+
+  gps:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      imei: { tipo: text, nulo: false }
+      modelo: { tipo: text }
+      estado: { tipo: estado_gps, nulo: false, defecto: Disponible }
+      fecha_vencimiento: { tipo: date, nota: 1 año desde la asignación a un vehículo; editable }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      gps_imei_unico: { columnas: [imei], unico: true }
+    checks:
+      gps_imei_formato: "imei ~ '^[0-9]{15}$'"
+
+  simcards:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      numero: { tipo: text, nulo: false }
+      fecha_compra: { tipo: date }
+      fecha_vencimiento: { tipo: date }
+      estado: { tipo: estado_simcard, nulo: false, defecto: Disponible }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      simcards_numero_unico: { columnas: [numero], unico: true }
+
+  tipos_servicio:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      nombre: { tipo: text, nulo: false }
+      activo: { tipo: boolean, nulo: false, defecto: true }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      tipos_servicio_nombre_unico: { expresion: lower(nombre), unico: true }
+    datos_iniciales:   # migración 0004
+      - Instalación
+      - Venta
+      - Mantenimiento
+      - Cambio de equipo
+      - Cambio de SIM
+      - Reinstalación
+      - Reparación
+      - Entrega
+      - Desinstalación
+
+  # ───────────────────────── Trabajos e historial de asignaciones ─────────────────────────
+
+  instalaciones:
+    descripcion: >
+      Trabajos (instalación, venta, cambio de equipo…). Los registrados por un técnico
+      quedan en aprobacion = Pendiente con los datos propuestos en `propuesta`.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      vehiculo_id: { tipo: integer, fk: vehiculos.id }
+      gps_id: { tipo: integer, fk: gps.id }
+      simcard_id: { tipo: integer, fk: simcards.id }
+      tecnico_id: { tipo: integer, fk: tecnicos.id }
+      fecha_instalacion: { tipo: timestamptz }
+      tipo_servicio_id: { tipo: integer, nulo: false, fk: tipos_servicio.id }
+      asunto: { tipo: text }
+      notas: { tipo: text }
+      estado: { tipo: estado_instalacion, nulo: false, defecto: En Proceso }
+      aprobacion: { tipo: estado_aprobacion, nulo: false, defecto: Aprobada }
+      propuesta: { tipo: jsonb }
+      registrada_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      revisada_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      revisada_at: { tipo: timestamptz }
+      motivo_rechazo: { tipo: text }
+      costo_tecnico: { tipo: dinero }
+      costo_pagado_at: { tipo: timestamptz }
+      costo_pago_referencia: { tipo: text }
+      clave_idempotencia: { tipo: uuid, nota: cola sin conexión del técnico }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      instalaciones_clave_idempotencia_unica: { columnas: [clave_idempotencia], unico: true }
+      instalaciones_vehiculo_idx: [vehiculo_id]
+      instalaciones_gps_idx: [gps_id]
+      instalaciones_simcard_idx: [simcard_id]
+      instalaciones_tecnico_idx: [tecnico_id]
+      instalaciones_aprobacion_idx: [aprobacion]
+    checks:
+      instalaciones_aprobada_completa: "aprobacion <> 'Aprobada' OR (vehiculo_id IS NOT NULL AND gps_id IS NOT NULL)"
+      instalaciones_costo_positivo: "costo_tecnico IS NULL OR costo_tecnico >= 0"
+      instalaciones_pago_con_costo: "costo_pagado_at IS NULL OR costo_tecnico IS NOT NULL"
+
+  gps_asignaciones:
+    descripcion: Historial GPS ↔ vehículo; se cierra con fecha_fin, nunca se borra.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      gps_id: { tipo: integer, nulo: false, fk: gps.id }
+      vehiculo_id: { tipo: integer, nulo: false, fk: vehiculos.id }
+      fecha_inicio: { tipo: timestamptz, nulo: false, defecto: now() }
+      fecha_fin: { tipo: timestamptz }
+    indices:
+      gps_asignacion_activa_unica: { columnas: [gps_id], unico: true, donde: fecha_fin IS NULL }
+      gps_asignaciones_gps_idx: [gps_id]
+      gps_asignaciones_vehiculo_idx: [vehiculo_id]
+    checks:
+      gps_asignaciones_fechas: "fecha_fin IS NULL OR fecha_fin >= fecha_inicio"
+
+  simcard_asignaciones:
+    descripcion: Historial SIM ↔ GPS; se cierra con fecha_fin, nunca se borra.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      simcard_id: { tipo: integer, nulo: false, fk: simcards.id }
+      gps_id: { tipo: integer, nulo: false, fk: gps.id }
+      fecha_inicio: { tipo: timestamptz, nulo: false, defecto: now() }
+      fecha_fin: { tipo: timestamptz }
+    indices:
+      simcard_asignacion_activa_unica: { columnas: [simcard_id], unico: true, donde: fecha_fin IS NULL }
+      simcard_asignaciones_simcard_idx: [simcard_id]
+      simcard_asignaciones_gps_idx: [gps_id]
+    checks:
+      simcard_asignaciones_fechas: "fecha_fin IS NULL OR fecha_fin >= fecha_inicio"
+
+  vehiculo_imagenes:
+    descripcion: Fotos en el bucket privado `vehicles`; solo se guarda la ruta, nunca la URL.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      vehiculo_id: { tipo: integer, fk: vehiculos.id, nota: nulo mientras el trabajo está pendiente }
+      instalacion_id: { tipo: integer, fk: instalaciones.id }
+      storage_path: { tipo: text, nulo: false }
+      subida_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      vehiculo_imagenes_ruta_unica: { columnas: [storage_path], unico: true }
+      vehiculo_imagenes_vehiculo_idx: [vehiculo_id]
+      vehiculo_imagenes_instalacion_idx: [instalacion_id]
+    checks:
+      vehiculo_imagenes_destino: "vehiculo_id IS NOT NULL OR instalacion_id IS NOT NULL"
+
+  # ───────────────────────── Autenticación ─────────────────────────
+
+  usuarios:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      nombre: { tipo: text, nulo: false }
+      usuario: { tipo: text }
+      correo: { tipo: text }
+      cedula: { tipo: text }
+      contrasena_hash: { tipo: text, nulo: false, nota: scrypt }
+      rol: { tipo: rol_usuario, nulo: false, defecto: tecnico }
+      tecnico_id: { tipo: integer, fk: tecnicos.id }
+      correo_verificado_at: { tipo: timestamptz }
+      activo: { tipo: boolean, nulo: false, defecto: true }
+      intentos_fallidos: { tipo: integer, nulo: false, defecto: 0 }
+      bloqueado_hasta: { tipo: timestamptz }
+      debe_cambiar_contrasena: { tipo: boolean, nulo: false, defecto: false }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      usuarios_usuario_unico: { columnas: [usuario], unico: true }
+      usuarios_correo_unico: { columnas: [correo], unico: true }
+      usuarios_cedula_unica: { columnas: [cedula], unico: true }
+      usuarios_tecnico_unico: { columnas: [tecnico_id], unico: true }
+    checks:
+      usuarios_identificador: "usuario IS NOT NULL OR correo IS NOT NULL"
+      usuarios_usuario_formato: "usuario ~ '^[a-z0-9._-]{3,40}$'"
+      usuarios_correo_minusculas: "correo = lower(correo)"
+      usuarios_cedula_formato: "cedula ~ '^[0-9]{11}$'"
+      usuarios_tecnico_rol: "tecnico_id IS NULL OR rol = 'tecnico'"
+
+  sesiones:
+    columnas:
+      token_hash: { tipo: text, pk: true, nota: SHA-256 del token de la cookie }
+      usuario_id: { tipo: integer, nulo: false, fk: usuarios.id, on_delete: cascade }
+      expira_at: { tipo: timestamptz, nulo: false }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      sesiones_usuario_idx: [usuario_id]
+
+  verificaciones_correo:
+    descripcion: Desafíos OTP (verificar correo o recuperar contraseña).
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      usuario_id: { tipo: integer, nulo: false, fk: usuarios.id, on_delete: cascade }
+      desafio_hash: { tipo: text, nulo: false }
+      codigo_hash: { tipo: text, nulo: false }
+      proposito: { tipo: text, nulo: false, defecto: verificar }
+      expira_at: { tipo: timestamptz, nulo: false }
+      intentos: { tipo: integer, nulo: false, defecto: 0 }
+      envios: { tipo: integer, nulo: false, defecto: 1 }
+      enviado_at: { tipo: timestamptz, nulo: false, defecto: now() }
+      usado_at: { tipo: timestamptz }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      verificaciones_desafio_unico: { columnas: [desafio_hash], unico: true }
+      verificaciones_usuario_idx: [usuario_id]
+    checks:
+      verificaciones_proposito: "proposito IN ('verificar', 'recuperar')"
+
+  # ───────────────────────── Cobros ─────────────────────────
+
+  planes:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      nombre: { tipo: text, nulo: false }
+      periodicidad: { tipo: periodicidad_plan, nulo: false }
+      precio: { tipo: dinero, nulo: false }
+      activo: { tipo: boolean, nulo: false, defecto: true }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      planes_nombre_unico: { expresion: lower(nombre), unico: true }
+    checks:
+      planes_precio_positivo: "precio >= 0"
+    datos_iniciales:   # migración 0004
+      - { nombre: Plan Anual, periodicidad: Anual, precio: 5500.00 }
+
+  servicios:
+    descripcion: Plan contratado por vehículo (uno activo por vehículo).
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      vehiculo_id: { tipo: integer, nulo: false, fk: vehiculos.id }
+      plan_id: { tipo: integer, nulo: false, fk: planes.id }
+      precio: { tipo: dinero, nulo: false }
+      fecha_inicio: { tipo: date, nulo: false }
+      proximo_cobro: { tipo: date, nulo: false }
+      estado: { tipo: estado_servicio, nulo: false, defecto: Activo }
+      notas: { tipo: text }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      servicios_activo_unico: { columnas: [vehiculo_id], unico: true, donde: "estado = 'Activo'" }
+      servicios_vehiculo_idx: [vehiculo_id]
+      servicios_plan_idx: [plan_id]
+    checks:
+      servicios_precio_positivo: "precio >= 0"
+      servicios_fechas: "proximo_cobro >= fecha_inicio"
+
+  cargos:
+    descripcion: Cargos a clientes; se anulan con motivo, nunca se borran.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      cliente_id: { tipo: integer, nulo: false, fk: clientes.id }
+      servicio_id: { tipo: integer, fk: servicios.id }
+      concepto: { tipo: text, nulo: false }
+      periodo_inicio: { tipo: date }
+      periodo_fin: { tipo: date }
+      monto: { tipo: dinero, nulo: false }
+      fecha_vencimiento: { tipo: date, nulo: false }
+      referencia_factura: { tipo: text, nota: NCF solo como referencia }
+      creado_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+      anulado_at: { tipo: timestamptz }
+      anulado_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      motivo_anulacion: { tipo: text }
+    indices:
+      cargos_periodo_unico:
+        columnas: [servicio_id, periodo_inicio]
+        unico: true
+        donde: servicio_id IS NOT NULL AND anulado_at IS NULL
+      cargos_cliente_idx: [cliente_id]
+    checks:
+      cargos_monto_positivo: "monto > 0"
+      cargos_periodo: "periodo_fin IS NULL OR periodo_inicio IS NULL OR periodo_fin >= periodo_inicio"
+      cargos_anulacion_motivo: "anulado_at IS NULL OR motivo_anulacion IS NOT NULL"
+
+  pagos:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      cliente_id: { tipo: integer, nulo: false, fk: clientes.id }
+      fecha: { tipo: date, nulo: false }
+      monto: { tipo: dinero, nulo: false }
+      metodo: { tipo: metodo_pago, nulo: false }
+      referencia: { tipo: text }
+      notas: { tipo: text }
+      registrado_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+      anulado_at: { tipo: timestamptz }
+      anulado_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      motivo_anulacion: { tipo: text }
+    indices:
+      pagos_cliente_idx: [cliente_id]
+    checks:
+      pagos_monto_positivo: "monto > 0"
+      pagos_anulacion_motivo: "anulado_at IS NULL OR motivo_anulacion IS NOT NULL"
+
+  pago_aplicaciones:
+    descripcion: Reparto de cada pago entre cargos; el sobrante es saldo a favor.
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      pago_id: { tipo: integer, nulo: false, fk: pagos.id }
+      cargo_id: { tipo: integer, nulo: false, fk: cargos.id }
+      monto: { tipo: dinero, nulo: false }
+    indices:
+      pago_aplicaciones_unica: { columnas: [pago_id, cargo_id], unico: true }
+      pago_aplicaciones_cargo_idx: [cargo_id]
+    checks:
+      pago_aplicaciones_monto_positivo: "monto > 0"
+
+  # ───────────────────────── Auditoría ─────────────────────────
+
+  auditoria:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      usuario_id: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      accion: { tipo: text, nulo: false }
+      entidad: { tipo: text, nulo: false }
+      entidad_id: { tipo: integer }
+      detalle: { tipo: jsonb }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+    indices:
+      auditoria_entidad_idx: [entidad, entidad_id]
+      auditoria_fecha_idx: [created_at]
+
+  # ───────────────────────── Importación del Excel ─────────────────────────
+
+  importaciones:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      archivo_nombre: { tipo: text, nulo: false }
+      archivo_hash: { tipo: text, nulo: false }
+      estado: { tipo: estado_importacion, nulo: false, defecto: Analizada }
+      resumen: { tipo: jsonb, nulo: false }
+      opciones: { tipo: jsonb }
+      creado_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      created_at: { tipo: timestamptz, nulo: false, defecto: now() }
+      confirmada_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      confirmada_at: { tipo: timestamptz }
+      revertida_por: { tipo: integer, fk: usuarios.id, on_delete: set null }
+      revertida_at: { tipo: timestamptz }
+    indices:
+      importaciones_archivo_vigente:
+        columnas: [archivo_hash]
+        unico: true
+        donde: "estado IN ('Analizada', 'Confirmada')"
+
+  importacion_filas:
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      importacion_id: { tipo: integer, nulo: false, fk: importaciones.id, on_delete: cascade }
+      hoja: { tipo: text, nulo: false }
+      fila: { tipo: integer, nulo: false }
+      datos: { tipo: jsonb }
+      advertencias: { tipo: jsonb, nulo: false, defecto: "'[]'::jsonb" }
+      errores: { tipo: jsonb, nulo: false, defecto: "'[]'::jsonb" }
+    indices:
+      importacion_filas_importacion_idx: [importacion_id, hoja, fila]
+
+  importacion_registros:
+    descripcion: Registros creados por una importación confirmada (para revertirla).
+    columnas:
+      id: { tipo: integer, pk: true, identity: true }
+      importacion_id: { tipo: integer, nulo: false, fk: importaciones.id }
+      tabla: { tipo: text, nulo: false }
+      registro_id: { tipo: integer, nulo: false }
+    indices:
+      importacion_registros_unico: { columnas: [tabla, registro_id], unico: true }
+      importacion_registros_importacion_idx: [importacion_id]
+
+relaciones:
+  - clientes 1─N vehiculos
+  - clientes 1─N cargos
+  - clientes 1─N pagos
+  - vehiculos 1─N instalaciones
+  - vehiculos 1─N gps_asignaciones
+  - vehiculos 1─N vehiculo_imagenes
+  - vehiculos 1─N servicios
+  - gps 1─N instalaciones
+  - gps 1─N gps_asignaciones
+  - gps 1─N simcard_asignaciones
+  - simcards 1─N instalaciones
+  - simcards 1─N simcard_asignaciones
+  - tecnicos 1─N instalaciones
+  - tecnicos 1─1 usuarios
+  - tipos_servicio 1─N instalaciones
+  - instalaciones 1─N vehiculo_imagenes
+  - usuarios 1─N sesiones
+  - usuarios 1─N verificaciones_correo
+  - planes 1─N servicios
+  - servicios 1─N cargos
+  - pagos N─M cargos (vía pago_aplicaciones)
+  - importaciones 1─N importacion_filas
+  - importaciones 1─N importacion_registros

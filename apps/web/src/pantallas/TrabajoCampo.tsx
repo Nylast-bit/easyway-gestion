@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Camera, CloudOff, Plus, RotateCw, Smartphone, Trash2 } from 'lucide-react';
+import { Camera, CloudOff, MapPin, Plus, RotateCw, Smartphone, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { tiposVehiculo, type ClienteCampo, type ResumenCostoTecnico, type TipoServicioFila, type TrabajoCampo as Trabajo, type VehiculoCampo } from '@easyway/shared';
 import Drawer from '../components/Drawer';
@@ -9,6 +9,9 @@ import BotonInstalar from '../components/BotonInstalar';
 import { prepararFoto } from '../lib/imagenes';
 import { aFechaHoraLocal, desdeFechaHoraLocal, formatearDinero, formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import { useSesion } from '../lib/sesion';
+import { obtenerUbicacion, type LecturaUbicacion } from '../lib/ubicacion';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 import {
   aFotoBorrador, descartarBorrador, enviarBorrador, enviarPendientes, esFalloTransitorio, guardarBorrador, listarBorradores, nuevaClave,
   sinConexion, suscribirCola, type Borrador,
@@ -38,6 +41,8 @@ const TrabajoCampo: React.FC = () => {
   const [resultados, setResultados] = useState<ClienteCampo[]>([]);
   const [vehiculos, setVehiculos] = useState<VehiculoCampo[]>([]);
   const [enviando, setEnviando] = useState(false);
+  // Ubicación del teléfono: se pide al abrir el formulario (así el aviso de permiso sale antes) y otra vez al enviar.
+  const [lectura, setLectura] = useState<LecturaUbicacion | 'buscando'>('buscando');
 
   const cargar = useCallback(async () => {
     try {
@@ -90,6 +95,12 @@ const TrabajoCampo: React.FC = () => {
     setVehiculos([]);
     setArchivos([]);
     setAbierto(true);
+    buscarUbicacion();
+  };
+
+  const buscarUbicacion = () => {
+    setLectura('buscando');
+    void obtenerUbicacion().then(setLectura);
   };
 
   const enviar = async (e: React.FormEvent) => {
@@ -104,6 +115,9 @@ const TrabajoCampo: React.FC = () => {
         setProgreso(`Preparando fotos ${i + 1}/${archivos.length}…`);
         try { fotosListas.push(await aFotoBorrador(await prepararFoto(original))); } catch { fallidas++; }
       }
+      setProgreso('Tomando tu ubicación…');
+      const actual = await obtenerUbicacion(10_000);
+      const ubicacion = actual.ubicacion ?? (lectura !== 'buscando' ? lectura.ubicacion : null);
       const clave = nuevaClave();
       const borrador: Borrador = {
         clave, usuario_id: usuario?.id ?? 0, creado: new Date().toISOString(), trabajo_id: null, fotos: fotosListas, fotos_fallidas: fallidas, error: null,
@@ -113,7 +127,7 @@ const TrabajoCampo: React.FC = () => {
           vehiculo_id: vehiculoNuevo ? null : f.vehiculo_id || null,
           vehiculo_nuevo: vehiculoNuevo ? f.nuevoVehiculo : null,
           imei: f.imei, sim: f.sim, tipo_servicio_id: f.tipo_servicio_id, fecha_instalacion: desdeFechaHoraLocal(f.fecha), notas: f.notas,
-          clave_idempotencia: clave,
+          clave_idempotencia: clave, ubicacion,
         },
         resumen: {
           tipo: tipos.find(t => String(t.id) === f.tipo_servicio_id)?.nombre ?? 'Trabajo',
@@ -167,6 +181,7 @@ const TrabajoCampo: React.FC = () => {
 
   const pedirVehiculoNuevo = f.clienteNuevo || f.vehiculoNuevo || (f.cliente !== null && vehiculos.length === 0);
 
+  const pagina = usePaginado(trabajos);
   return (
     <div>
       <div className="cabecera-pagina">
@@ -212,7 +227,7 @@ const TrabajoCampo: React.FC = () => {
             <Smartphone size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
             <p>Aún no has registrado trabajos.</p>
           </div>
-        ) : trabajos.map(t => (
+        ) : pagina.visibles.map(t => (
           <div key={t.id} className="vehicle-card" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
               <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -234,6 +249,7 @@ const TrabajoCampo: React.FC = () => {
           </div>
         ))}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer isOpen={abierto} onClose={() => setAbierto(false)} title="Nuevo trabajo">
         <form onSubmit={enviar}>
@@ -326,6 +342,21 @@ const TrabajoCampo: React.FC = () => {
             <textarea id="campo-notas" className="form-textarea" maxLength={2000} value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} />
           </div>
           <FotosPendientes archivos={archivos} onCambio={setArchivos} />
+          {lectura === 'buscando' ? (
+            <p className="aviso-campo aviso-ubicacion"><MapPin size={16} /> Buscando tu ubicación… Si el teléfono pregunta, toca «Permitir».</p>
+          ) : lectura.ubicacion ? (
+            <p className="aviso-campo aviso-ubicacion aviso-ok"><MapPin size={16} /> Ubicación lista (±{lectura.ubicacion.precision} m). Se guarda con el trabajo.</p>
+          ) : (
+            <p className="aviso-campo aviso-ubicacion aviso-error">
+              <MapPin size={16} />
+              <span>
+                {lectura.motivo === 'permiso'
+                  ? 'El teléfono no dio permiso para la ubicación. Actívalo en los ajustes del navegador; sin ubicación el trabajo queda marcado para revisión.'
+                  : 'No se pudo tomar la ubicación. Revisa que el GPS del teléfono esté encendido.'}
+                {' '}<button type="button" className="login-enlace" onClick={buscarUbicacion}>Intentar de nuevo</button>
+              </span>
+            </p>
+          )}
           <p className="cuenta-ayuda">Un administrador revisará y aprobará el trabajo; al aprobarlo, las fotos pasan a la galería del vehículo.</p>
           <button type="submit" className="btn-submit" disabled={enviando}>{enviando ? progreso || 'Enviando…' : 'Enviar trabajo'}</button>
         </form>

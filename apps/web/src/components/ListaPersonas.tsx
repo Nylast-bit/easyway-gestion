@@ -5,6 +5,8 @@ import type { Cliente, Persona } from '@easyway/shared';
 import Drawer from './Drawer';
 import EntityForm, { type DatosFormularioPersona } from './EntityForm';
 import { mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from './Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 interface ListaPersonasProps {
   titulo: string;
@@ -55,6 +57,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
 
   const filtradas = personas.filter(p => p.nombre.toLowerCase().includes(busqueda.toLowerCase()));
 
+  const pagina = usePaginado(filtradas);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -80,7 +83,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
             <p>No se encontraron {titulo.toLowerCase()}.</p>
           </div>
         ) : (
-          filtradas.map(persona => (
+          pagina.visibles.map(persona => (
             <div key={persona.id} className="entity-card">
               <div className="entity-info">
                 <div className="avatar">{iniciales(persona.nombre)}</div>
@@ -101,6 +104,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
           ))
         )}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer isOpen={cajonAbierto} onClose={() => setCajonAbierto(false)} title={editando ? `Editar ${singular}` : `Nuevo ${singular}`}>
         <EntityForm

@@ -39,6 +39,21 @@ la API de desarrollo guarda las fotos en `.almacen-local/` (ignorado por Git) co
 comportamiento. `npm run storage:verificar` comprueba el bucket real con un archivo de prueba
 que se borra al terminar.
 
+## WhatsGPS: comprobación y ubicación
+
+Con `WHATSGPS_USUARIO`, `WHATSGPS_CLAVE` y las constantes del portal `WHATSGPS_APP_ID`, `WHATSGPS_APP_KEY`,
+`WHATSGPS_APP_VERSION` y `WHATSGPS_CLIENT_TYPE` en la API (opcional; ver `docs/whatsgps-api.md` §0).
+`npm run whatsgps:verificar -- <IMEI …>` prueba la conexión con la cuenta real en solo lectura:
+
+- **Aprobaciones → Comprobar en WhatsGPS**: semáforo que indica si el IMEI está en la cuenta, si reporta y
+  a qué distancia estaba el GPS del teléfono del técnico a la hora del registro. El técnico envía su ubicación
+  al registrar el trabajo (si no da permiso, el trabajo queda marcado "Revisar"). El admin decide; nada se aprueba solo.
+- **Vehículos → Ubicación y fotos**: dónde está ahora (mapa, Google Maps, Waze), las fotos de la placa y del
+  vehículo, y un **enlace temporal** (1 h a 7 días, revocable) para compartir la ubicación en vivo, p. ej. con la
+  policía. El enlace (`/u/<token>`) no pide sesión, se actualiza cada 30 s y nunca muestra los datos del dueño.
+
+Sin credenciales la app funciona igual; esas acciones responden "WhatsGPS no está configurado".
+
 ## Autenticación
 
 - Inicio de sesión con nombre de usuario o correo y contraseña. Las cuentas que tienen
@@ -146,7 +161,8 @@ se repite, la API devuelve el mismo trabajo en vez de duplicarlo. Al cerrar sesi
 - **Web (Vercel)**: preset Next.js, Root Directory `apps/web` (instala desde la raíz con `apps/web/vercel.json`).
   Variable `API_URL=https://<servicio>.onrender.com`; el navegador solo habla con `/api` del mismo dominio.
 - **API (Render)**: *New → Blueprint* con este repositorio (`render.yaml`). Pide `DATABASE_URL` (Session pooler
-  de Supabase), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` y `CORREO_REMITENTE`. Comprobar con
+  de Supabase), `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `CORREO_REMITENTE` y, opcionales,
+  `WHATSGPS_USUARIO`/`WHATSGPS_CLAVE` y las cuatro `WHATSGPS_APP_*`. Comprobar con
   `https://<servicio>.onrender.com/api/salud` → `{"estado":"ok"}`.
 
 ## Verificación

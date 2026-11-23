@@ -11,6 +11,8 @@ import BotonInstalar from '../components/BotonInstalar';
 import { consultaDe, filtroInicial, type Filtro } from '../lib/filtrosInstalaciones';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import { useSesion } from '../lib/sesion';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 // Función helper para asignar colores a los estados de instalación
 const getInstStatusClass = (status: string) => {
@@ -89,6 +91,7 @@ const Installations: React.FC = () => {
     i.gps_imei.includes(searchTerm.trim())
   );
 
+  const pagina = usePaginado(filtered);
   return (
     <div>
       <div className="cabecera-pagina">
@@ -111,7 +114,7 @@ const Installations: React.FC = () => {
             <p>No se encontraron registros.</p>
           </div>
         ) : (
-          filtered.map(i => (
+          pagina.visibles.map(i => (
             <div key={i.id} className="vehicle-card" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
               <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between' }}>
                 <div>
@@ -141,6 +144,7 @@ const Installations: React.FC = () => {
           ))
         )}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer
         isOpen={isDrawerOpen}

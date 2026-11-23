@@ -83,13 +83,41 @@ test('vencimientos: plazo seleccionable, vencidos en rojo y edición de fecha', 
     'GET /api/vencimientos?dias=90': () => Response.json([]),
     'PUT /api/vencimientos/gps/11': () => new Response(null, { status: 204 }),
   });
-  vi.spyOn(window, 'prompt').mockReturnValue('2027-10-10');
   render(<Vencimientos />);
   expect(await screen.findByText('Venció hace 8 d')).toHaveClass('status-red');
   expect(screen.getByText('Transporte Caribe · ISUZU NQR (L123)')).toBeInTheDocument();
   expect(screen.getByText('25/10/2026 · 7 d')).toHaveClass('status-yellow');
+
+  // Filtro por cliente (sin tildes ni mayúsculas) y por tipo.
+  fireEvent.change(screen.getByLabelText('Filtrar por cliente'), { target: { value: 'transporte caribe' } });
+  expect(screen.queryByText('SIM · 8091802704')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Filtrar por cliente'), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'simcard' } });
+  expect(screen.queryByText('GPS · 863829070755440')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: '' } });
+
+  // Edición en modal con selector de fecha.
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar vencimiento de 863829070755440' }));
+  expect(screen.getByRole('dialog', { name: 'Cambiar vencimiento · GPS' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Nueva fecha de vencimiento *'), { target: { value: '2027-10-10' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar fecha' }));
   await waitFor(() => expect(llamadas.find(l => l.metodo === 'PUT')?.cuerpo).toEqual({ fecha_vencimiento: '2027-10-10' }));
   fireEvent.click(screen.getByRole('button', { name: '90 días' }));
   expect(await screen.findByText('Nada vence en los próximos 90 días.')).toBeInTheDocument();
+});
+
+test('vencimientos: paginado de 20 en 20', async () => {
+  simularApi({
+    'GET /api/vencimientos?dias=30': () => Response.json(Array.from({ length: 45 }, (_, i) => (
+      { tipo: 'simcard', id: i + 1, identificador: `80900000${String(i).padStart(2, '0')}`, fecha: '2026-12-01', dias_restantes: 8, vehiculo: null }))),
+  });
+  render(<Vencimientos />);
+  expect(await screen.findByText('1–20 de 45 · Página 1 de 3')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Cambiar vencimiento/ })).toHaveLength(20);
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  expect(await screen.findByText('21–40 de 45 · Página 2 de 3')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  expect(await screen.findByText('41–45 de 45 · Página 3 de 3')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Cambiar vencimiento/ })).toHaveLength(5);
+  expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeDisabled();
 });

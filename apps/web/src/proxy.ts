@@ -14,5 +14,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Archivos públicos de la PWA (manifiesto, service worker, iconos, página sin conexión) no requieren sesión.
-  matcher: ['/((?!login|api|_next/static|_next/image|favicon.svg|icons.svg|manifest.webmanifest|sw.js|offline.html|iconos/).*)'],
+  // u/<token>: enlace público de ubicación compartida (el token es la autorización).
+  matcher: ['/((?!login|api|_next/static|_next/image|favicon.svg|icons.svg|manifest.webmanifest|sw.js|offline.html|iconos/|u/).*)'],
 };

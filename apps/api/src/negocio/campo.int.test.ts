@@ -119,6 +119,14 @@ test('flujo completo: registro en campo, aprobación con unión de duplicados, i
   expect((await api(`/costos-tecnicos/${ids[0]}/desmarcar`, { cuerpo: { motivo: 'Transferencia rechazada' } })).estado).toBe(204);
   const auditoria = (await api(`/auditoria?entidad=instalacion&entidad_id=${ids[0]}`)).datos;
   expect(auditoria[0]).toMatchObject({ accion: 'desmarcar_pago', detalle: { motivo: 'Transferencia rechazada', referencia: 'Transferencia 0042' } });
+
+  // Quitar un costo pendiente: sale de "por pagar", queda auditado; uno pagado no se puede quitar.
+  expect((await api(`/costos-tecnicos/${ids[1]}`, { metodo: 'DELETE' })).estado).toBe(409);
+  expect((await api(`/costos-tecnicos/${ids[0]}`, { metodo: 'DELETE', quien: 'tec.a' })).estado).toBe(403);
+  expect((await api(`/costos-tecnicos/${ids[0]}`, { metodo: 'DELETE' })).estado).toBe(204);
+  expect((await api(`/costos-tecnicos?estado=pendientes&tecnico_id=${tecA}`)).datos.map((f: { instalacion_id: number }) => f.instalacion_id)).not.toContain(ids[0]);
+  expect((await api(`/costos-tecnicos/${ids[0]}`, { metodo: 'DELETE' })).estado).toBe(404);
+  expect((await api(`/auditoria?entidad=instalacion&entidad_id=${ids[0]}`)).datos[0]).toMatchObject({ accion: 'quitar_costo' });
 });
 
 test('aislamiento y validación: cada técnico ve lo suyo; solo admins aprueban; rechazo con motivo', async () => {

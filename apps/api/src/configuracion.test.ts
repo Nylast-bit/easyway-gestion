@@ -39,3 +39,21 @@ test('servidor: Storage opcional en desarrollo, completo y con clave secreta', (
   expect(() => validarConfiguracionServidor({ DATABASE_URL, SUPABASE_URL: 'https://p.supabase.co', SUPABASE_SECRET_KEY: 'sb_publishable_0123456789abcdef' }))
     .toThrow('clave secreta');
 });
+
+test('servidor: WhatsGPS opcional, con usuario, clave y constantes del portal, solo por https', () => {
+  const DATABASE_URL = 'postgres://usuario:clave@localhost:5432/prueba';
+  const app = { WHATSGPS_APP_ID: 'id-app', WHATSGPS_APP_KEY: 'llave-app', WHATSGPS_APP_VERSION: '1.0.0', WHATSGPS_CLIENT_TYPE: '20' };
+  expect(validarConfiguracionServidor({ DATABASE_URL }).whatsgps).toBeNull();
+  expect(() => validarConfiguracionServidor({ DATABASE_URL, WHATSGPS_USUARIO: 'easyway' })).toThrow('WHATSGPS_USUARIO y WHATSGPS_CLAVE');
+  expect(() => validarConfiguracionServidor({ DATABASE_URL, WHATSGPS_USUARIO: 'u', WHATSGPS_CLAVE: 'c' }))
+    .toThrow('faltan: WHATSGPS_APP_ID, WHATSGPS_APP_KEY, WHATSGPS_APP_VERSION, WHATSGPS_CLIENT_TYPE');
+  expect(() => validarConfiguracionServidor({ DATABASE_URL, WHATSGPS_USUARIO: 'u', WHATSGPS_CLAVE: 'c', ...app, WHATSGPS_URL: 'http://www.whatsgps.com' }))
+    .toThrow('WHATSGPS_URL');
+  const completa = validarConfiguracionServidor({ DATABASE_URL, WHATSGPS_USUARIO: 'easyway', WHATSGPS_CLAVE: 'secreta', ...app });
+  expect(completa.whatsgps).toEqual({
+    url: 'https://www.whatsgps.com/web/api', usuario: 'easyway', clave: 'secreta', appId: 'id-app', appKey: 'llave-app', appVersion: '1.0.0', clientType: '20',
+  });
+  // Los errores nombran variables, nunca valores.
+  try { validarConfiguracionServidor({ DATABASE_URL, WHATSGPS_USUARIO: 'easyway', WHATSGPS_CLAVE: 'secreta', ...app, WHATSGPS_URL: 'ftp://x' }); }
+  catch (error) { expect((error as Error).message).not.toMatch(/secreta|llave-app/); }
+});

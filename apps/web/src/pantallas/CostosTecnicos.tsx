@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { HandCoins, Undo2 } from 'lucide-react';
+import { HandCoins, Pencil, Trash2, Undo2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { CostoTecnicoFila, ResumenCostoTecnico } from '@easyway/shared';
 import { formatearDinero, formatearFecha, mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import Drawer from '../components/Drawer';
+import { usePaginado } from '../lib/paginado';
 
 // Lo que se debe a cada técnico por trabajos aprobados y el registro de su pago.
 const CostosTecnicos: React.FC = () => {
   const [resumen, setResumen] = useState<ResumenCostoTecnico[]>([]);
   const [filas, setFilas] = useState<CostoTecnicoFila[]>([]);
+  const [editando, setEditando] = useState<CostoTecnicoFila | null>(null);
+  const [monto, setMonto] = useState('');
+  const [guardando, setGuardando] = useState(false);
   const [estado, setEstado] = useState<'pendientes' | 'pagados'>('pendientes');
   const [tecnico, setTecnico] = useState('');
   const [elegidos, setElegidos] = useState<number[]>([]);
@@ -45,7 +51,34 @@ const CostosTecnicos: React.FC = () => {
     } catch (error) { toast.error(mensajeError(error, 'No se pudo desmarcar')); }
   };
 
+  const guardarMonto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editando) return;
+    setGuardando(true);
+    try {
+      await solicitarApi(`/costos-tecnicos/${editando.instalacion_id}`, { metodo: 'PUT', cuerpo: { costo_tecnico: monto } });
+      toast.success('Costo actualizado');
+      setEditando(null);
+      void cargar();
+    } catch (error) { toast.error(mensajeError(error, 'No se pudo cambiar el costo')); }
+    finally { setGuardando(false); }
+  };
+
+  // Quitar el costo: el trabajo sigue aprobado pero deja de figurar como pendiente de pago (queda en auditoría).
+  const quitar = async (ids: number[]) => {
+    const texto = ids.length === 1 ? 'este costo pendiente' : `${ids.length} costos pendientes`;
+    if (!window.confirm(`¿Quitar ${texto}? Los trabajos siguen aprobados pero ya no figurarán como por pagar.`)) return;
+    let quitados = 0;
+    for (const id of ids) {
+      try { await solicitarApi(`/costos-tecnicos/${id}`, { metodo: 'DELETE' }); quitados++; }
+      catch (error) { toast.error(mensajeError(error, `No se pudo quitar el costo del trabajo ${id}`)); }
+    }
+    if (quitados) toast.success(quitados === 1 ? 'Costo quitado' : `${quitados} costos quitados`);
+    void cargar();
+  };
+
   const totalElegido = filas.filter(f => elegidos.includes(f.instalacion_id)).reduce((t, f) => t + Math.round(f.costo * 100), 0) / 100;
+  const pagina = usePaginado(filas);
   return (
     <div>
       <div className="cabecera-pagina">
@@ -72,10 +105,11 @@ const CostosTecnicos: React.FC = () => {
       {estado === 'pendientes' && elegidos.length > 0 && (
         <div className="cuenta-acciones">
           <button className="btn-primary" onClick={pagar}><HandCoins size={16} /> Marcar pagado ({elegidos.length}) · {formatearDinero(totalElegido)}</button>
+          <button className="btn-secondary boton-peligro" onClick={() => void quitar(elegidos)}><Trash2 size={16} /> Quitar ({elegidos.length})</button>
         </div>
       )}
       <div className="entity-list">
-        {filas.length === 0 ? <p className="cuenta-vacio">No hay trabajos {estado === 'pendientes' ? 'por pagar' : 'pagados'}.</p> : filas.map(f => (
+        {filas.length === 0 ? <p className="cuenta-vacio">No hay trabajos {estado === 'pendientes' ? 'por pagar' : 'pagados'}.</p> : pagina.visibles.map(f => (
           <label key={f.instalacion_id} className="entity-card costo-fila">
             {estado === 'pendientes' && (
               <input type="checkbox" checked={elegidos.includes(f.instalacion_id)} aria-label={`Elegir trabajo ${f.instalacion_id}`}
@@ -86,6 +120,16 @@ const CostosTecnicos: React.FC = () => {
               <p>{f.cliente_nombre} · {f.vehiculo_descripcion} · {formatearFecha(f.fecha_instalacion)}{f.referencia ? ` · ${f.referencia}` : ''}</p>
             </div>
             <span className="cuenta-importe">{formatearDinero(f.costo)}</span>
+            {estado === 'pendientes' && (
+              <span className="costo-acciones">
+                <button type="button" className="btn-icon" aria-label={`Editar costo del trabajo ${f.instalacion_id}`} onClick={e => { e.preventDefault(); setEditando(f); setMonto(String(f.costo)); }}>
+                  <Pencil size={16} />
+                </button>
+                <button type="button" className="btn-icon danger" aria-label={`Quitar costo del trabajo ${f.instalacion_id}`} onClick={e => { e.preventDefault(); void quitar([f.instalacion_id]); }}>
+                  <Trash2 size={16} />
+                </button>
+              </span>
+            )}
             {estado === 'pagados' && (
               <button type="button" className="btn-icon" aria-label={`Desmarcar pago del trabajo ${f.instalacion_id}`} onClick={e => { e.preventDefault(); void desmarcar(f); }}>
                 <Undo2 size={16} />
@@ -94,6 +138,24 @@ const CostosTecnicos: React.FC = () => {
           </label>
         ))}
       </div>
+      <Paginacion paginado={pagina} />
+
+      <Drawer isOpen={editando !== null} onClose={() => setEditando(null)} title="Editar costo del técnico">
+        {editando && (
+          <form onSubmit={guardarMonto}>
+            <div className="cuenta-formulario">
+              <p><strong>Técnico:</strong> {editando.tecnico_nombre} · {editando.tipo}</p>
+              <p><strong>Trabajo:</strong> {editando.cliente_nombre} · {editando.vehiculo_descripcion} · {formatearFecha(editando.fecha_instalacion)}</p>
+              <p><strong>Costo actual:</strong> {formatearDinero(editando.costo)}</p>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="costo-monto">Nuevo costo (RD$) *</label>
+              <input id="costo-monto" className="form-input" inputMode="decimal" required value={monto} onChange={e => setMonto(e.target.value.replace(/[^\d.]/g, ''))} />
+            </div>
+            <button type="submit" className="btn-submit" disabled={guardando || !monto}>{guardando ? 'Guardando…' : 'Guardar costo'}</button>
+          </form>
+        )}
+      </Drawer>
     </div>
   );
 };

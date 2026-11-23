@@ -77,6 +77,11 @@ export const instalaciones = pgTable('instalaciones', {
   costo_pagado_at: timestamp('costo_pagado_at', { withTimezone: true }), costo_pago_referencia: text('costo_pago_referencia'),
   // Clave del borrador del técnico (cola sin conexión): evita duplicar el trabajo al reintentar.
   clave_idempotencia: uuid('clave_idempotencia'),
+  // Dónde estaba el teléfono del técnico al enviar el trabajo (se compara con la posición del GPS en WhatsGPS).
+  ubicacion_lat: numeric('ubicacion_lat', { precision: 9, scale: 6, mode: 'number' }),
+  ubicacion_lon: numeric('ubicacion_lon', { precision: 9, scale: 6, mode: 'number' }),
+  ubicacion_precision: integer('ubicacion_precision'),
+  ubicacion_at: timestamp('ubicacion_at', { withTimezone: true }),
 }, (tabla) => [
   uniqueIndex('instalaciones_clave_idempotencia_unica').on(tabla.clave_idempotencia),
   index('instalaciones_vehiculo_idx').on(tabla.vehiculo_id),
@@ -87,6 +92,8 @@ export const instalaciones = pgTable('instalaciones', {
   check('instalaciones_aprobada_completa', sql`${tabla.aprobacion} <> 'Aprobada' OR (${tabla.vehiculo_id} IS NOT NULL AND ${tabla.gps_id} IS NOT NULL)`),
   check('instalaciones_costo_positivo', sql`${tabla.costo_tecnico} IS NULL OR ${tabla.costo_tecnico} >= 0`),
   check('instalaciones_pago_con_costo', sql`${tabla.costo_pagado_at} IS NULL OR ${tabla.costo_tecnico} IS NOT NULL`),
+  check('instalaciones_ubicacion_completa', sql`(${tabla.ubicacion_lat} IS NULL) = (${tabla.ubicacion_lon} IS NULL) AND (${tabla.ubicacion_lat} IS NULL) = (${tabla.ubicacion_at} IS NULL)`),
+  check('instalaciones_ubicacion_rango', sql`${tabla.ubicacion_lat} IS NULL OR (${tabla.ubicacion_lat} BETWEEN -90 AND 90 AND ${tabla.ubicacion_lon} BETWEEN -180 AND 180)`),
 ]).enableRLS();
 
 export const gpsAsignaciones = pgTable('gps_asignaciones', {
@@ -277,4 +284,19 @@ export const importacionRegistros = pgTable('importacion_registros', {
 }, (tabla) => [
   uniqueIndex('importacion_registros_unico').on(tabla.tabla, tabla.registro_id),
   index('importacion_registros_importacion_idx').on(tabla.importacion_id),
+]).enableRLS();
+
+// Enlaces temporales para compartir la ubicación en vivo de un vehículo (p. ej. con la policía en un robo).
+// Solo se guarda el SHA-256 del token; la posición se consulta a WhatsGPS en cada visita.
+export const enlacesUbicacion = pgTable('enlaces_ubicacion', {
+  id: id(), vehiculo_id: integer('vehiculo_id').notNull().references(() => vehiculos.id),
+  token_hash: text('token_hash').notNull(), motivo: text('motivo'),
+  creado_por: usuarioRef('creado_por'), created_at: creado(),
+  expira_at: timestamp('expira_at', { withTimezone: true }).notNull(),
+  revocado_at: timestamp('revocado_at', { withTimezone: true }), revocado_por: usuarioRef('revocado_por'),
+  accesos: integer('accesos').notNull().default(0), ultimo_acceso_at: timestamp('ultimo_acceso_at', { withTimezone: true }),
+}, (tabla) => [
+  uniqueIndex('enlaces_ubicacion_token_unico').on(tabla.token_hash),
+  index('enlaces_ubicacion_vehiculo_idx').on(tabla.vehiculo_id),
+  check('enlaces_ubicacion_vigencia', sql`${tabla.expira_at} > ${tabla.created_at}`),
 ]).enableRLS();

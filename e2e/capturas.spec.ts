@@ -138,7 +138,36 @@ const trabajoCampo = {
   propuesta: { cliente_id: null, cliente_nuevo: { nombre: clientes[0].nombre, telefono: '8095550101', correo: null, tipo: 'Empresa', documento: null, notas: null },
     vehiculo_nuevo: { marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', placa: 'L123456', año: 2022, chasis: null, color: 'BLANCO', tipo: 'Carro' }, imei: gps[0].imei, sim: '89010260000000000005' },
   coincidencias: { clientes: [{ id: 1, nombre: clientes[0].nombre }], vehiculos: [], gps: { id: 11, estado: 'Instalado', vehiculo: 'TOYOTA HILUX DOBLE CABINA (L123456)' }, simcard: null },
+  ubicacion: { lat: 18.4861, lon: -69.9312, precision: 1450, capturada_at: '2026-10-18T02:40:00Z' },
 };
+// Ubicación (WhatsGPS) y enlaces compartidos con textos largos.
+const equipoPlataforma = {
+  imei: gps[0].imei, car_id: '224684', nombre: 'TOYOTA HILUX DOBLE CABINA L123456', placa: 'L123456', sim: '8091802704', en_linea: true,
+  ultima_senal_at: '2026-10-18T14:59:00Z', ultima_posicion_at: '2026-10-18T14:58:30Z', lat: 18.4861, lon: -69.9312, velocidad: 87,
+  vencimiento_plataforma: '2099-09-09', vencimiento_usuario: '2027-03-19',
+};
+const enlacesVehiculo = [
+  { id: 3, vehiculo_id: 7, motivo: 'Robo reportado por el cliente · denuncia 2026-118842 en la Policía Nacional, destacamento de Los Mina', creado_por_nombre: 'Ana Gabriela Administradora',
+    created_at: '2026-10-18T14:00:00Z', expira_at: '2099-10-19T14:00:00Z', revocado_at: null, accesos: 128, ultimo_acceso_at: '2026-10-18T14:55:00Z' },
+  { id: 2, vehiculo_id: 7, motivo: null, creado_por_nombre: 'Ana Gabriela Administradora', created_at: '2026-09-01T14:00:00Z', expira_at: '2026-09-02T14:00:00Z',
+    revocado_at: null, accesos: 3, ultimo_acceso_at: null },
+  { id: 1, vehiculo_id: 7, motivo: 'Prueba con el cliente', creado_por_nombre: null, created_at: '2026-08-01T14:00:00Z', expira_at: '2026-08-08T14:00:00Z',
+    revocado_at: '2026-08-01T15:00:00Z', accesos: 0, ultimo_acceso_at: null },
+];
+const TOKEN_ENLACE = 'Qm9sZXRvLWRlLXBydWViYS1wYXJhLWNhcHR1cmFzLTEyMzQ1';
+const comprobacion = {
+  semaforo: 'amarillo', distancia_m: 2650, consultado_at: '2026-10-18T15:00:00Z',
+  ubicacion_tecnico: { lat: 18.4861, lon: -69.9312, precision: 1450, capturada_at: '2026-10-18T02:40:00Z' },
+  motivos: [
+    { nivel: 'amarillo', texto: 'Ubicación del teléfono poco precisa (±1.5 km).' },
+    { nivel: 'amarillo', texto: 'Se envió 12 h después del trabajo: la ubicación puede no ser la del lugar.' },
+    { nivel: 'amarillo', texto: 'A la hora del registro el GPS estaba a 2.7 km del teléfono del técnico.' },
+    { nivel: 'verde', texto: 'El equipo está en línea.' },
+  ],
+  equipo: equipoPlataforma,
+  posicion_comparada: { lat: 18.5, lon: -69.91, at: '2026-10-18T02:39:00Z', origen: 'historial' },
+};
+
 // PNG 2×2 válido para miniaturas de fotos simuladas.
 const PNG_MUESTRA = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYGD4z8DAwMDAwMDAAAANAAH/kFz4AAAAAElFTkSuQmCC';
 const trabajosTecnico = [
@@ -174,9 +203,26 @@ async function simularApi(page: Page) {
     '/api/cobros/resumen': { pendiente: 1499999.5, vencido: 999000, clientes_con_deuda: 2, cobrado_mes: 12500000, por_generar: 18,
       deudores: [{ cliente_id: 1, cliente_nombre: clientes[0].nombre, saldo: 149499.5, vencido: 99000 }, { cliente_id: 2, cliente_nombre: clientes[1].nombre, saldo: 5500, vencido: 0 }] },
     '/api/cobros/estado-cuenta/1': estadoCuenta,
-    '/api/vencimientos?dias=30': vencimientos,
+    // Más de 20 filas para que se vea el paginado.
+    '/api/vencimientos?dias=30': [...vencimientos, ...Array.from({ length: 22 }, (_, i) => ({ tipo: 'simcard', id: 100 + i,
+      identificador: `80955500${String(i).padStart(2, '0')}`, fecha: '2026-11-30', dias_restantes: 12,
+      vehiculo: { id: 7, descripcion: 'TOYOTA HILUX DOBLE CABINA (L123456)', cliente_nombre: clientes[0].nombre } }))],
     '/api/importaciones': [importacion],
     '/api/aprobaciones': [trabajoCampo],
+    '/api/aprobaciones/21/comprobar': comprobacion,
+    '/api/gps/estados': { consultado_at: '2026-10-18T15:00:00Z', estados: {
+      [gps[0].imei]: { en_linea: true, ultima_senal_at: new Date().toISOString() },
+      [gps[1].imei]: { en_linea: false, ultima_senal_at: new Date(Date.now() - 5 * 3_600_000).toISOString() },
+      [gps[2].imei]: { en_linea: false, ultima_senal_at: new Date(Date.now() - 89 * 86_400_000).toISOString() },
+    } },
+    '/api/vehiculos/7/ubicacion': { vehiculo_id: 7, imei: gps[0].imei, equipo: equipoPlataforma, consultado_at: '2026-10-18T15:00:00Z' },
+    '/api/fotos?vehiculo_id=7': [1, 2, 3].map(id => ({ id, url: `data:image/png;base64,${PNG_MUESTRA}`, created_at: '', propia: true, autor: tecnicos[0].nombre, trabajo_id: null })),
+    [`/api/publico/ubicacion/${TOKEN_ENLACE}`]: {
+      vehiculo: { marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA 4X4 EDICIÓN ESPECIAL', año: 2022, color: 'BLANCO PERLA METALIZADO', placa: 'L123456', chasis: 'MR0FB8CD3N0123456', tipo: 'Carro' },
+      posicion: { lat: 18.4861, lon: -69.9312, velocidad: 87, en_linea: true, ultima_posicion_at: '2026-10-18T14:58:30Z' },
+      aviso: null, fotos: [1, 2, 3, 4].map(() => `data:image/png;base64,${PNG_MUESTRA}`),
+      expira_at: '2026-10-19T14:00:00Z', consultado_at: '2026-10-18T15:00:00Z',
+    },
     '/api/fotos/trabajo/21': [1, 2, 3].map(id => ({ id, url: `data:image/png;base64,${PNG_MUESTRA}`, created_at: '', propia: true, autor: tecnicos[0].nombre, trabajo_id: 21 })),
     '/api/costos-tecnicos/resumen': [{ tecnico_id: 1, tecnico_nombre: tecnicos[0].nombre, trabajos: 128, total: 153600, pagado: 98400, pendiente: 55200 }],
     '/api/costos-tecnicos?estado=pendientes': costosTecnicos,
@@ -190,6 +236,14 @@ async function simularApi(page: Page) {
     const url = new URL(route.request().url());
     return route.fulfill({ json: datos[url.pathname + url.search] ?? [] });
   });
+  await page.route('**/api/vehiculos/7/enlaces', route => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 201, json: { ...enlacesVehiculo[0], id: 4, token: TOKEN_ENLACE } })
+    : route.fulfill({ json: enlacesVehiculo })));
+  await page.route('**/api/publico/ubicacion/caducado-0000000000000000000000', route => route.fulfill({ status: 404, json: { error: 'Enlace caducado o inválido' } }));
+  // El mapa incrustado (OpenStreetMap) se sustituye por un recuadro: las capturas no dependen de red externa.
+  await page.route('https://www.openstreetmap.org/**', route => route.fulfill({
+    contentType: 'text/html', body: '<body style="margin:0;background:#dbeafe;font:14px sans-serif;display:grid;place-items:center;height:100vh">Mapa</body>',
+  }));
 }
 
 for (const tamano of TAMANOS) {
@@ -306,6 +360,26 @@ for (const tamano of TAMANOS) {
       await expect(page.getByText('Nuevo Vehículo')).toBeVisible();
       await capturar('10-formulario-vehiculo');
 
+      // Ubicación en vivo, fotos y enlace para la policía.
+      await page.goto('/vehicles');
+      await page.getByRole('button', { name: 'Ubicación y fotos' }).first().click();
+      await expect(page.getByRole('region', { name: 'Ubicación actual' }).getByText('En línea')).toBeVisible();
+      await expect.poll(() => page.locator('.drawer-content img').count()).toBe(3);
+      await capturar('10b-ubicacion-vehiculo');
+      await page.getByLabel('Motivo').fill('Robo reportado por el cliente · denuncia 2026-118842');
+      await page.getByRole('button', { name: 'Crear enlace' }).click();
+      await expect(page.getByText('Enlace listo.')).toBeVisible();
+      await page.getByText('Enlace listo.').scrollIntoViewIfNeeded();
+      await capturar('10c-enlace-compartido');
+
+      await page.goto(`/u/${TOKEN_ENLACE}`);
+      await expect(page.getByRole('heading', { name: 'Ubicación del vehículo' })).toBeVisible();
+      await expect.poll(() => page.locator('.compartida-fotos img').count()).toBe(4);
+      await capturar('28-ubicacion-compartida');
+      await page.goto('/u/caducado-0000000000000000000000');
+      await expect(page.getByRole('heading', { name: 'Enlace no disponible' })).toBeVisible();
+      await capturar('28b-enlace-caducado');
+
       await page.goto('/installations');
       await page.getByRole('button', { name: 'Editar instalación' }).first().click();
       await expect(page.getByText('Editar Instalación')).toBeVisible();
@@ -341,6 +415,26 @@ for (const tamano of TAMANOS) {
       await page.getByRole('button', { name: /Instalación ·/ }).click();
       await expect(page.getByLabel('Costo del técnico (RD$) *')).toBeVisible();
       await capturar('22-aprobacion');
+      await page.getByRole('button', { name: 'Comprobar en WhatsGPS' }).click();
+      await expect(page.getByText('Revisar antes de aprobar')).toBeVisible();
+      await page.getByText('Revisar antes de aprobar').scrollIntoViewIfNeeded();
+      await capturar('22b-aprobacion-whatsgps');
+
+      // Vencimientos: filtro por cliente y edición de fecha en modal.
+      await page.goto('/expirations');
+      await page.locator('.paginacion').scrollIntoViewIfNeeded();
+      await expect(page.getByText('1–20 de 25 · Página 1 de 2')).toBeVisible();
+      await capturar('19c-paginacion');
+      await page.getByLabel('Filtrar por cliente').fill('transporte');
+      await page.getByRole('button', { name: `Cambiar vencimiento de ${gps[0].imei}` }).click();
+      await expect(page.getByLabel('Nueva fecha de vencimiento *')).toBeVisible();
+      await capturar('19b-editar-vencimiento');
+
+      // Costos de técnicos: editar el monto en modal.
+      await page.goto('/technician-costs');
+      await page.getByRole('button', { name: 'Editar costo del trabajo 23' }).click();
+      await expect(page.getByLabel('Nuevo costo (RD$) *')).toBeVisible();
+      await capturar('23b-editar-costo');
 
       await page.goto('/');
       await page.locator('.global-search').click();
@@ -371,6 +465,10 @@ for (const tamano of TAMANOS) {
       await expect(page.getByText('Fotos — 4/10')).toBeVisible();
       await page.getByText('Fotos — 4/10').scrollIntoViewIfNeeded();
       await capturar('21c-nuevo-trabajo-fotos');
+      // Aviso de ubicación del teléfono (Playwright concede la geolocalización con un punto fijo).
+      await expect(page.getByText(/Ubicación lista/)).toBeVisible();
+      await page.getByText(/Ubicación lista/).scrollIntoViewIfNeeded();
+      await capturar('21i-ubicacion-tecnico');
       await expect(page.getByRole('button', { name: 'Enviar trabajo' })).toBeInViewport({ ratio: 1 });
       // Fotos de un trabajo pendiente desde "Mis trabajos".
       await page.goto('/field');

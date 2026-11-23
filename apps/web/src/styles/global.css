@@ -158,59 +158,68 @@ body {
     opacity: 0.9;
 }
 
-/* --- Drawer (Panel Lateral Deslizante) --- */
+/* --- Modal centrado (componente Drawer) --- */
 .drawer-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    height: 100dvh; /* en móvil 100vh incluye la barra del navegador y tapa el final */
-    background-color: rgba(0, 0, 0, 0.4);
+    inset: 0;
+    background-color: rgba(17, 24, 39, 0.5);
     z-index: 1000;
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
 }
 
-.drawer-overlay.open {
-    opacity: 1;
-    pointer-events: auto;
-}
+.drawer-overlay.open { opacity: 1; }
 
 .drawer-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    width: 450px;
-    max-width: 90%;
-    height: 100vh;
-    height: 100dvh; /* en móvil 100vh incluye la barra del navegador y tapa el final */
+    width: min(760px, 100%);
+    max-height: calc(100vh - 3rem);
+    max-height: calc(100dvh - 3rem);
     background-color: var(--sidebar-bg);
-    box-shadow: -4px 0 15px rgba(0, 0, 0, 0.1);
-    z-index: 1001;
-    transform: translateX(100%);
-    transition: transform 0.3s ease;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    transform: translateY(12px) scale(0.98);
+    opacity: 0;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.drawer-panel.open {
-    transform: translateX(0);
-}
+.drawer-panel.drawer-amplio { width: min(1120px, 100%); }
+
+.drawer-panel.open { transform: none; opacity: 1; }
 
 .drawer-header {
-    padding: 1.5rem;
+    padding: 1.25rem 1.5rem;
     border-bottom: 1px solid var(--border-color);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 1rem;
 }
+
+.drawer-header h2 { min-width: 0; overflow-wrap: anywhere; }
 
 .drawer-content {
     padding: 1.5rem;
     flex: 1;
     overflow-y: auto;
+}
+
+/* En el teléfono el modal ocupa toda la pantalla. */
+@media (max-width: 640px) {
+    .drawer-overlay { padding: 0; }
+    .drawer-panel, .drawer-panel.drawer-amplio {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+    }
 }
 
 /* --- Listas Modernas (Clientes/Técnicos) --- */
@@ -764,12 +773,6 @@ body {
         margin-left: auto;
     }
 
-    /* Hacer que el Drawer (Panel lateral) ocupe casi toda la pantalla en móviles */
-    .drawer-panel {
-        width: 100%;
-        max-width: 100%;
-    }
-
     /* En el formulario, el botón de enviar y los de fotos se apilen */
     .vehicle-image-actions {
         flex-direction: column;
@@ -1139,3 +1142,96 @@ body {
     .app-layout.es-tecnico .sidebar-texto { display: block; }
     .app-layout.es-tecnico .tooltip { display: none; }
 }
+
+/* Ubicación del teléfono en el formulario del técnico */
+.aviso-campo.aviso-ok { background: #d2f9f0; color: #047857; }
+.aviso-ubicacion { margin-top: 0.75rem; }
+.aviso-ubicacion .login-enlace { display: inline; padding: 0; font-size: inherit; }
+
+/* Botón secundario (contorno verde) */
+.btn-secondary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    background: #fff; color: var(--sidebar-active); border: 1px solid var(--sidebar-active);
+    padding: 0.55rem 0.9rem; border-radius: 8px; font-weight: 600; font-size: 0.9rem; cursor: pointer; text-decoration: none;
+}
+.btn-secondary:hover { background: var(--sidebar-hover); }
+.btn-secondary:disabled { opacity: 0.6; cursor: default; }
+
+/* Comprobación en WhatsGPS (Aprobaciones) */
+.comprobacion { border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem; margin: 0.75rem 0 1rem; background: #fff; }
+.comprobacion-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.comprobacion-cabecera h4 { display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; }
+.comprobacion-semaforo { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; border-radius: 8px; padding: 0.55rem 0.75rem; margin-bottom: 0.5rem; }
+.semaforo-verde { background: #d2f9f0; color: #047857; }
+.semaforo-amarillo { background: #fef3c7; color: #92400e; }
+.semaforo-rojo { background: var(--danger-bg); color: #b91c1c; }
+.comprobacion-motivos { list-style: none; display: grid; gap: 0.35rem; margin-bottom: 0.6rem; font-size: 0.88rem; }
+.comprobacion-motivos li { position: relative; padding-left: 1.1rem; overflow-wrap: anywhere; }
+.comprobacion-motivos li::before { content: ''; position: absolute; left: 0; top: 0.4em; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+.motivo-verde::before { background: #00b494; }
+.motivo-amarillo::before { background: #ca8a04; }
+.motivo-rojo::before { background: #dc2626; }
+.comprobacion-linea { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-secondary); margin: 0.4rem 0; }
+.comprobacion-linea svg { flex-shrink: 0; }
+
+/* Panel de ubicación y fotos del vehículo */
+.panel-ubicacion { display: grid; gap: 1rem; }
+.panel-lateral { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+/* En el modal amplio: ficha arriba, mapa grande a la izquierda; compartir y fotos a la derecha. */
+@media (min-width: 960px) {
+    .drawer-amplio .panel-ubicacion { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+    .drawer-amplio .ficha-policia { grid-column: 1 / -1; }
+    .drawer-amplio .mapa-ubicacion { height: 420px; }
+}
+.panel-seccion { border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem; background: #fff; min-width: 0; }
+.panel-seccion h4 { display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; margin-bottom: 0.5rem; }
+.ficha-policia { display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap; }
+.ficha-placa {
+    font-family: ui-monospace, 'Courier New', monospace; font-size: 1.35rem; font-weight: 800; letter-spacing: 0.08em;
+    border: 3px solid var(--text-primary); border-radius: 6px; padding: 0.25rem 0.7rem; background: #fff;
+}
+.ficha-datos { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.88rem; color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
+.ficha-datos strong { color: var(--text-primary); font-size: 0.98rem; }
+.mapa-ubicacion { width: 100%; height: 260px; border: 0; border-radius: 8px; margin-top: 0.6rem; display: block; background: var(--bg-main); }
+.ubicacion-botones { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.enlace-formulario { display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); gap: 0.75rem; align-items: end; }
+.enlace-formulario .form-group { margin-bottom: 0; min-width: 0; }
+.enlace-crear { grid-column: 1 / -1; justify-content: center; }
+@media (max-width: 640px) {
+    .enlace-formulario { grid-template-columns: 1fr; }
+}
+.enlace-nuevo { margin-top: 0.75rem; background: #d2f9f0; border-radius: 8px; padding: 0.75rem; font-size: 0.88rem; }
+.enlace-nuevo code { display: block; margin-top: 0.4rem; padding: 0.5rem; background: #fff; border-radius: 6px; font-size: 0.8rem; overflow-wrap: anywhere; word-break: break-all; }
+.lista-enlaces { list-style: none; display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+.lista-enlaces li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; font-size: 0.88rem; border-top: 1px solid var(--border-color); padding-top: 0.5rem; }
+.lista-enlaces li > div { min-width: 0; overflow-wrap: anywhere; }
+.lista-enlaces small { display: block; color: var(--text-secondary); margin-top: 0.15rem; }
+
+/* Página pública de ubicación compartida (/u/<token>) */
+.compartida { max-width: 760px; margin: 0 auto; padding: 1rem 1rem 2rem; display: grid; gap: 1rem; }
+.compartida-marca { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--sidebar-active); font-size: 1.1rem; }
+.compartida-tarjeta { background: #fff; border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem; min-width: 0; }
+.compartida-tarjeta h1 { font-size: 1.3rem; margin-bottom: 0.75rem; }
+.compartida-tarjeta h2 { font-size: 1.05rem; margin-bottom: 0.6rem; }
+.compartida-invalida { text-align: center; display: grid; justify-items: center; gap: 0.5rem; color: var(--text-secondary); padding: 2.5rem 1rem; }
+.compartida-invalida h1 { color: var(--text-primary); margin: 0; }
+.compartida-pie { font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.75rem; line-height: 1.5; }
+.compartida-pie svg { vertical-align: -2px; margin-right: 0.25rem; }
+.compartida-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+.compartida-fotos button { border: none; padding: 0; background: none; cursor: pointer; }
+.compartida-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
+.compartida .status-tag { display: inline-flex; align-items: center; gap: 0.25rem; }
+.compartida .vehicle-tag { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+/* Paginación bajo las listas */
+.paginacion { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; font-size: 0.88rem; color: var(--text-secondary); }
+.paginacion span { text-align: center; flex: 1 1 auto; }
+@media (max-width: 480px) { .paginacion span { order: -1; flex-basis: 100%; } .paginacion .btn-secondary { flex: 1; } }
+
+/* Filtros de Vencimientos */
+.filtros-lista { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.filtros-lista .form-input { flex: 1 1 260px; max-width: 420px; }
+.filtros-lista .form-select { flex: 0 1 200px; }
+.costo-acciones { display: inline-flex; gap: 0.15rem; }
+.boton-peligro { color: #b91c1c; border-color: #fca5a5; }
+.boton-peligro:hover { background: var(--danger-bg); }

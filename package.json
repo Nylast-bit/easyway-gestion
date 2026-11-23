@@ -28,7 +28,8 @@
     "dev:api": "npm run dev --workspace=@easyway/api",
     "db:crear-admin": "tsx scripts/db/crear-admin.ts",
     "test:capturas": "playwright test --project=capturas",
-    "storage:verificar": "tsx apps/api/src/verificar-storage.ts"
+    "storage:verificar": "tsx apps/api/src/verificar-storage.ts",
+    "whatsgps:verificar": "tsx apps/api/src/verificar-whatsgps.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

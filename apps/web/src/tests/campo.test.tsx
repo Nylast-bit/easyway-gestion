@@ -87,6 +87,32 @@ test('costos: elige trabajos y marca el pago con su total', async () => {
   await waitFor(() => expect(llamadas.find(l => l.url === '/api/costos-tecnicos/pagar')?.cuerpo).toEqual({ instalacion_ids: [1, 2], referencia: 'Transferencia 0042' }));
 });
 
+test('costos: edita el monto en un modal y quita costos pendientes', async () => {
+  const fila = (id: number, costo: number) => ({ instalacion_id: id, tecnico_id: 2, tecnico_nombre: 'Pedro', fecha_instalacion: '2026-10-17T14:00:00Z', tipo: 'Instalación',
+    cliente_nombre: 'Flota', vehiculo_descripcion: 'TOYOTA (L1)', costo, pagado_at: null, referencia: null });
+  const llamadas = simularApi({
+    'GET /api/costos-tecnicos/resumen': () => Response.json([]),
+    'GET /api/costos-tecnicos?estado=pendientes': () => Response.json([fila(1, 1200), fila(2, 500), fila(3, 600)]),
+    'PUT /api/costos-tecnicos/1': () => new Response(null, { status: 204 }),
+    'DELETE /api/costos-tecnicos/2': () => new Response(null, { status: 204 }),
+    'DELETE /api/costos-tecnicos/3': () => new Response(null, { status: 204 }),
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<CostosTecnicos />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar costo del trabajo 1' }));
+  expect(screen.getByRole('dialog', { name: 'Editar costo del técnico' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Nuevo costo (RD$) *'), { target: { value: '1500' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar costo' }));
+  await waitFor(() => expect(llamadas.find(l => l.metodo === 'PUT')?.cuerpo).toEqual({ costo_tecnico: '1500' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar costo del trabajo 2' }));
+  await waitFor(() => expect(llamadas.filter(l => l.metodo === 'DELETE').map(l => l.url)).toEqual(['/api/costos-tecnicos/2']));
+  await waitFor(() => expect(screen.getByLabelText('Elegir trabajo 3')).toBeInTheDocument());
+  fireEvent.click(screen.getByLabelText('Elegir trabajo 3'));
+  fireEvent.click(screen.getByRole('button', { name: /Quitar \(1\)/ }));
+  await waitFor(() => expect(llamadas.filter(l => l.metodo === 'DELETE').map(l => l.url)).toEqual(['/api/costos-tecnicos/2', '/api/costos-tecnicos/3']));
+});
+
 test('técnico: toma y adjunta varias fotos en el trabajo nuevo y se suben al enviarlo', async () => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn((archivo: File) => `blob:${archivo.name}`), revokeObjectURL: vi.fn() }));
   const subidas: FormData[] = [];

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { dinero } from './cobros';
 import { esquemaCliente, idObligatorio, textoOpcional, tiposVehiculo, type EstadoInstalacion, type TipoVehiculo } from './entidades';
 import { normalizarSim } from './importacion';
+import { esquemaUbicacionTelefono, type UbicacionTelefono } from './ubicacion';
 
 // Trabajo de campo (fase 7): el técnico registra; el administrador aprueba, fija el costo y paga.
 
@@ -35,6 +36,8 @@ export const esquemaTrabajoCampo = z.object({
   notas: textoOpcional(2000),
   // Clave que genera el teléfono para cada borrador: un reenvío con la misma clave devuelve el trabajo ya creado.
   clave_idempotencia: z.uuid('Clave de envío inválida').nullable().optional().transform(v => v ?? null),
+  // Dónde estaba el teléfono al enviar (prueba de que el trabajo se hizo); null si el técnico no dio permiso.
+  ubicacion: esquemaUbicacionTelefono.nullable().optional().transform(v => v ?? null),
 }).refine(d => Boolean(d.cliente_id) !== Boolean(d.cliente_nuevo), { message: 'Elige un cliente o registra uno nuevo', path: ['cliente_id'] })
   .refine(d => Boolean(d.vehiculo_id) !== Boolean(d.vehiculo_nuevo), { message: 'Elige un vehículo o registra uno nuevo', path: ['vehiculo_id'] })
   .refine(d => !d.vehiculo_id || d.cliente_id, { message: 'Un vehículo existente pertenece a un cliente existente', path: ['vehiculo_id'] });
@@ -80,6 +83,7 @@ export interface TrabajoCampo {
   vehiculo_id: number | null; costo_tecnico: number | null; costo_pagado_at: string | null;
   tecnico_nombre: string | null; registrada_por_nombre: string | null;
   fotos: number;
+  ubicacion: UbicacionTelefono | null;
   // Detalle para el admin al aprobar.
   propuesta: PropuestaCampo | null;
   coincidencias: { clientes: ClienteCampo[]; vehiculos: VehiculoCampo[]; gps: { id: number; estado: string; vehiculo: string | null } | null; simcard: { id: number; estado: string } | null };

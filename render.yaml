@@ -43,3 +43,17 @@ services:
       # Ej.: Easyway GPS <no-reply@tu-dominio-verificado.com>
       - key: CORREO_REMITENTE
         sync: false
+      # WhatsGPS (opcional): subcuenta para comprobar instalaciones y ver ubicaciones.
+      - key: WHATSGPS_USUARIO
+        sync: false
+      - key: WHATSGPS_CLAVE
+        sync: false
+      # Constantes del portal web de WhatsGPS (docs/whatsgps-api.md §0).
+      - key: WHATSGPS_APP_ID
+        sync: false
+      - key: WHATSGPS_APP_KEY
+        sync: false
+      - key: WHATSGPS_APP_VERSION
+        sync: false
+      - key: WHATSGPS_CLIENT_TYPE
+        sync: false

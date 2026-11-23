@@ -6,6 +6,8 @@ import Drawer from '../components/Drawer';
 import UsuarioForm, { type DatosFormularioUsuario } from '../components/UsuarioForm';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import { useSesion } from '../lib/sesion';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 const iniciales = (nombre: string) => {
   const partes = nombre.trim().split(/\s+/);
@@ -74,6 +76,7 @@ const Users: React.FC = () => {
   const sinCuenta = fichas.filter(f => !fichasOcupadas.includes(f.id));
   const ahora = Date.now();
 
+  const pagina = usePaginado(filtradas);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -103,7 +106,7 @@ const Users: React.FC = () => {
             <UserCog size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
             <p>No se encontraron usuarios.</p>
           </div>
-        ) : filtradas.map(cuenta => {
+        ) : pagina.visibles.map(cuenta => {
           const bloqueada = cuenta.bloqueado_hasta && Date.parse(cuenta.bloqueado_hasta) > ahora;
           return (
             <div key={cuenta.id} className="entity-card" style={{ alignItems: 'flex-start', opacity: cuenta.activo ? 1 : 0.65 }}>
@@ -132,6 +135,7 @@ const Users: React.FC = () => {
           );
         })}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer isOpen={abierto} onClose={() => setAbierto(false)}
         title={modo === 'contrasena' ? 'Restablecer contraseña' : seleccion ? 'Editar cuenta' : 'Nueva cuenta'}>

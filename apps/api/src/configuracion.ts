@@ -18,6 +18,15 @@ const esquemaServidor = z.object({
   SUPABASE_URL: z.url().optional(),
   SUPABASE_SECRET_KEY: z.string().trim().min(20).optional(),
   SUPABASE_STORAGE_BUCKET: z.string().trim().regex(/^[a-z0-9_-]{3,63}$/).default('vehicles'),
+  // WhatsGPS: opcional. Sin credenciales la app funciona, pero no comprueba equipos ni muestra ubicaciones.
+  // API del portal web: además del usuario exige las constantes de aplicación del portal (WHATSGPS_APP_*).
+  WHATSGPS_URL: z.url({ protocol: /^https$/ }).default('https://www.whatsgps.com/web/api'),
+  WHATSGPS_USUARIO: z.string().trim().min(1).optional(),
+  WHATSGPS_CLAVE: z.string().min(1).optional(),
+  WHATSGPS_APP_ID: z.string().trim().min(1).optional(),
+  WHATSGPS_APP_KEY: z.string().trim().min(1).optional(),
+  WHATSGPS_APP_VERSION: z.string().trim().min(1).optional(),
+  WHATSGPS_CLIENT_TYPE: z.string().trim().min(1).optional(),
 });
 
 export type ConfiguracionServidor = ReturnType<typeof validarConfiguracionServidor>;
@@ -32,6 +41,9 @@ export function validarConfiguracionServidor(entorno: Record<string, string | un
     RESEND_API_KEY: vacio(entorno.RESEND_API_KEY), CORREO_REMITENTE: vacio(entorno.CORREO_REMITENTE),
     SUPABASE_URL: vacio(entorno.SUPABASE_URL), SUPABASE_SECRET_KEY: vacio(entorno.SUPABASE_SECRET_KEY),
     SUPABASE_STORAGE_BUCKET: vacio(entorno.SUPABASE_STORAGE_BUCKET),
+    WHATSGPS_URL: vacio(entorno.WHATSGPS_URL), WHATSGPS_USUARIO: vacio(entorno.WHATSGPS_USUARIO), WHATSGPS_CLAVE: vacio(entorno.WHATSGPS_CLAVE),
+    WHATSGPS_APP_ID: vacio(entorno.WHATSGPS_APP_ID), WHATSGPS_APP_KEY: vacio(entorno.WHATSGPS_APP_KEY),
+    WHATSGPS_APP_VERSION: vacio(entorno.WHATSGPS_APP_VERSION), WHATSGPS_CLIENT_TYPE: vacio(entorno.WHATSGPS_CLIENT_TYPE),
   });
   if (!resultado.success) throw new Error(`Configuración inválida: ${resultado.error.issues.map(i => i.path.join('.')).join(', ')}`);
   const datos = resultado.data;
@@ -46,10 +58,20 @@ export function validarConfiguracionServidor(entorno: Record<string, string | un
   // Una clave publicable no puede firmar ni subir en un bucket privado: se detecta antes de arrancar.
   if (datos.SUPABASE_SECRET_KEY?.startsWith('sb_publishable_')) throw new Error('SUPABASE_SECRET_KEY debe ser una clave secreta, no publicable');
   if (produccion && !datos.SUPABASE_URL) throw new Error('En producción se requieren SUPABASE_URL y SUPABASE_SECRET_KEY');
+  if (Boolean(datos.WHATSGPS_USUARIO) !== Boolean(datos.WHATSGPS_CLAVE)) {
+    throw new Error('WHATSGPS_USUARIO y WHATSGPS_CLAVE deben configurarse juntas');
+  }
+  const faltanApp = (['WHATSGPS_APP_ID', 'WHATSGPS_APP_KEY', 'WHATSGPS_APP_VERSION', 'WHATSGPS_CLIENT_TYPE'] as const).filter(v => !datos[v]);
+  if (datos.WHATSGPS_USUARIO && faltanApp.length) throw new Error(`Con WhatsGPS configurado faltan: ${faltanApp.join(', ')}`);
   return {
     DATABASE_URL, puerto: datos.API_PUERTO, host: datos.API_HOST, produccion,
     resend: datos.RESEND_API_KEY ? { apiKey: datos.RESEND_API_KEY, remitente: datos.CORREO_REMITENTE! } : null,
     storage: datos.SUPABASE_URL
       ? { url: datos.SUPABASE_URL, claveSecreta: datos.SUPABASE_SECRET_KEY!, bucket: datos.SUPABASE_STORAGE_BUCKET } : null,
+    whatsgps: datos.WHATSGPS_USUARIO
+      ? {
+        url: datos.WHATSGPS_URL, usuario: datos.WHATSGPS_USUARIO, clave: datos.WHATSGPS_CLAVE!,
+        appId: datos.WHATSGPS_APP_ID!, appKey: datos.WHATSGPS_APP_KEY!, appVersion: datos.WHATSGPS_APP_VERSION!, clientType: datos.WHATSGPS_CLIENT_TYPE!,
+      } : null,
   };
 }

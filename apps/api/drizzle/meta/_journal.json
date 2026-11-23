@@ -71,6 +71,13 @@
       "when": 1792419394082,
       "tag": "0009_clave_idempotencia_trabajos",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795270015508,
+      "tag": "0010_ubicacion_whatsgps",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { crearBaseDatos } from './db/cliente';
 import { crearEnviadorConsola, crearEnviadorResend } from './correo/enviador';
 import { crearAlmacenLocal } from './almacen/local';
 import { crearAlmacenSupabase } from './almacen/supabase';
+import { crearClienteWhatsGps } from './whatsgps/cliente';
 
 // Igual que las herramientas de BD: el .env raíz no sobrescribe variables ya presentes.
 try { loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); }
@@ -22,7 +23,10 @@ const almacen = configuracion.storage
   ? crearAlmacenSupabase(configuracion.storage)
   : crearAlmacenLocal({ directorio: fileURLToPath(new URL('../../../.almacen-local', import.meta.url)) });
 
-const app = crearApp({ bd, enviador, almacen, produccion: configuracion.produccion });
+if (!configuracion.whatsgps) console.warn('WhatsGPS no configurado: no se comprobarán equipos ni se mostrarán ubicaciones.');
+const plataformaGps = configuracion.whatsgps ? crearClienteWhatsGps(configuracion.whatsgps) : null;
+
+const app = crearApp({ bd, enviador, almacen, plataformaGps, produccion: configuracion.produccion });
 const servidor = serve({ fetch: app.fetch, port: configuracion.puerto, hostname: configuracion.host }, info => {
   console.info(`API Easyway escuchando en http://${configuracion.host}:${info.port}/api`);
 });

@@ -4,7 +4,10 @@ import toast from 'react-hot-toast';
 import type { PlanFila, TrabajoCampo } from '@easyway/shared';
 import Drawer from '../components/Drawer';
 import GaleriaFotos from '../components/GaleriaFotos';
+import ComprobacionWhatsGps, { UbicacionTecnico } from '../components/ComprobacionWhatsGps';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 // Cola de trabajos registrados por técnicos. Aprobar crea/enlaza cliente, vehículo, GPS y SIM y
 // hace las asignaciones en una sola transacción; el costo del técnico se fija aquí.
@@ -57,6 +60,7 @@ const Aprobaciones: React.FC = () => {
 
   const p = actual?.propuesta;
   const gps = actual?.coincidencias.gps;
+  const pagina = usePaginado(pendientes);
   return (
     <div>
       <div className="cabecera-pagina">
@@ -69,18 +73,19 @@ const Aprobaciones: React.FC = () => {
             <ClipboardCheck size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
             <p>No hay trabajos pendientes de aprobación.</p>
           </div>
-        ) : pendientes.map(t => (
+        ) : pagina.visibles.map(t => (
           <button key={t.id} type="button" className="entity-card cuenta-deudor" onClick={() => abrir(t)}>
             <div className="entity-details">
               <h3>{t.tipo} · {t.cliente_nombre}</h3>
               <p>{t.vehiculo_descripcion} · IMEI {t.imei} · {t.tecnico_nombre ?? 'Sin técnico'} · {formatearFecha(t.fecha_instalacion)}</p>
             </div>
-            {(t.coincidencias.clientes.length > 0 || t.coincidencias.gps?.estado === 'Instalado') && <span className="status-tag status-red">Revisar</span>}
+            {(t.coincidencias.clientes.length > 0 || t.coincidencias.gps?.estado === 'Instalado' || !t.ubicacion) && <span className="status-tag status-red">Revisar</span>}
           </button>
         ))}
       </div>
+      <Paginacion paginado={pagina} />
 
-      <Drawer isOpen={actual !== null} onClose={() => setActual(null)} title={actual ? `Aprobar · ${actual.tipo}` : ''}>
+      <Drawer ancho="amplio" isOpen={actual !== null} onClose={() => setActual(null)} title={actual ? `Aprobar · ${actual.tipo}` : ''}>
         {actual && p && (
           <form onSubmit={aprobar}>
             <div className="cuenta-formulario">
@@ -90,6 +95,8 @@ const Aprobaciones: React.FC = () => {
               <p><strong>IMEI:</strong> {p.imei}{p.sim ? ` · SIM ${p.sim}` : ''}</p>
               {actual.notas && <p><strong>Notas:</strong> {actual.notas}</p>}
             </div>
+            <UbicacionTecnico ubicacion={actual.ubicacion} />
+            <ComprobacionWhatsGps key={actual.id} trabajoId={actual.id} />
 
             {gps && (
               <p className={gps.estado === 'Instalado' ? 'aviso-campo aviso-error' : 'aviso-campo'}>

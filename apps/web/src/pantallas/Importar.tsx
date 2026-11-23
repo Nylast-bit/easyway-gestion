@@ -5,6 +5,8 @@ import type {
   CatalogoDetectado, DecisionCatalogo, FilaVistaPrevia, ImportacionFila, OpcionesImportacion, Persona, PlanFila, ResumenImportacion, TipoServicioFila,
 } from '@easyway/shared';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 const claseEstado: Record<ImportacionFila['estado'], string> = { Analizada: 'status-yellow', Confirmada: 'status-green', Revertida: 'status-gray', Descartada: 'status-gray' };
 type Catalogo = 'tecnicos' | 'planes' | 'tipos';
@@ -23,6 +25,8 @@ const Importar: React.FC = () => {
   const [opciones, setOpciones] = useState<OpcionesImportacion | null>(null);
   const [resumen, setResumen] = useState<ResumenImportacion | null>(null);
   const [problemas, setProblemas] = useState<FilaVistaPrevia[]>([]);
+  const paginaHistorial = usePaginado(historial);
+  const paginaProblemas = usePaginado(problemas);
   const [existentes, setExistentes] = useState<Record<Catalogo, { id: number; nombre: string }[]>>({ tecnicos: [], planes: [], tipos: [] });
   const [ocupado, setOcupado] = useState(false);
   const archivoRef = useRef<HTMLInputElement>(null);
@@ -175,7 +179,7 @@ const Importar: React.FC = () => {
 
               <h3 className="cuenta-titulo">Filas con errores o advertencias ({problemas.length}{problemas.length === 200 ? '+' : ''})</h3>
               <div className="importacion-filas">
-                {problemas.map(f => (
+                {paginaProblemas.visibles.map(f => (
                   <div key={f.id} className="cuenta-fila">
                     <div>
                       <strong>Fila {f.fila}{f.datos ? ` · ${f.datos.cliente.nombre} · IMEI ${f.datos.imei}` : ''}</strong>
@@ -185,6 +189,7 @@ const Importar: React.FC = () => {
                   </div>
                 ))}
               </div>
+              <Paginacion paginado={paginaProblemas} />
 
               <div className="cuenta-acciones" style={{ marginTop: '1rem' }}>
                 <button className="btn-primary" onClick={() => accion('confirmar')} disabled={ocupado}>Confirmar importación</button>
@@ -202,7 +207,7 @@ const Importar: React.FC = () => {
 
       <h2 style={{ fontSize: '1.1rem', margin: '1.5rem 0 0.75rem' }}>Historial</h2>
       <div className="entity-list">
-        {historial.length === 0 ? <p className="cuenta-vacio">Todavía no se ha importado ningún archivo.</p> : historial.map(imp => (
+        {historial.length === 0 ? <p className="cuenta-vacio">Todavía no se ha importado ningún archivo.</p> : paginaHistorial.visibles.map(imp => (
           <button key={imp.id} type="button" className="entity-card cuenta-deudor" onClick={() => abrir(imp)}>
             <div className="entity-details">
               <h3>{imp.archivo_nombre}</h3>
@@ -212,6 +217,7 @@ const Importar: React.FC = () => {
           </button>
         ))}
       </div>
+      <Paginacion paginado={paginaHistorial} />
     </div>
   );
 };

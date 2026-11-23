@@ -4,7 +4,11 @@ import { Plus, Pencil, Trash2, Satellite } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Drawer from '../components/Drawer';
 import GpsForm, { type DatosFormularioGps } from '../components/GpsForm';
+import EstadoGps from '../components/EstadoGps';
+import { useEstadosGps } from '../lib/estadosGps';
 import { mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 const getStatusClass = (status: string) => {
   switch (status) {
@@ -18,6 +22,7 @@ const getStatusClass = (status: string) => {
 
 const Gps: React.FC = () => {
   const [gpsList, setGpsList] = useState<GpsFila[]>([]);
+  const estados = useEstadosGps();
   const [searchTerm, setSearchTerm] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<GpsFila | null>(null);
@@ -58,6 +63,7 @@ const Gps: React.FC = () => {
     (g.modelo || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const pagina = usePaginado(filtered);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -78,7 +84,7 @@ const Gps: React.FC = () => {
             <p>No se encontraron GPS.</p>
           </div>
         ) : (
-          filtered.map(g => (
+          pagina.visibles.map(g => (
             <div key={g.id} className="entity-card" style={{ alignItems: 'flex-start' }}>
               <div className="entity-info" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
@@ -92,6 +98,7 @@ const Gps: React.FC = () => {
                 {/* Etiquetas de relaciones */}
                 <div className="vehicle-tags" style={{ marginLeft: '58px', marginTop: '0.5rem' }}>
                   <span className={`status-tag ${getStatusClass(g.estado)}`}>{g.estado}</span>
+                  <EstadoGps imei={g.imei} estados={estados} />
                   {g.simcard && <span className="vehicle-tag">SIM: {g.simcard.numero}</span>}
                   {g.vehiculo && <span className="vehicle-tag">Veh: {g.vehiculo.marca} {g.vehiculo.modelo} ({g.vehiculo.placa || 'S/P'})</span>}
                 </div>
@@ -105,6 +112,7 @@ const Gps: React.FC = () => {
           ))
         )}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} title={editingItem ? 'Editar GPS' : 'Nuevo GPS'}>
         <GpsForm key={editingItem?.id ?? 'nuevo'} onSubmit={handleSubmit} initialValues={editingItem || undefined} />

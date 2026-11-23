@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import type { VehiculoFila } from '@easyway/shared';
-import { Plus, Pencil, Trash2, Car, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, Car, X, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Drawer from '../components/Drawer';
 import VehicleForm, { type DatosFormularioVehiculo } from '../components/VehicleForm';
+import PanelUbicacion from '../components/PanelUbicacion';
+import EstadoGps from '../components/EstadoGps';
+import { useEstadosGps } from '../lib/estadosGps';
 import { mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 const Vehicles: React.FC = () => {
   const [vehicles, setVehicles] = useState<VehiculoFila[]>([]);
@@ -13,6 +18,8 @@ const Vehicles: React.FC = () => {
   const [editingVehicle, setEditingVehicle] = useState<VehiculoFila | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [ubicacionDe, setUbicacionDe] = useState<VehiculoFila | null>(null);
+  const estados = useEstadosGps();
 
   const fetchVehicles = async () => {
     try { setVehicles(await solicitarApi<VehiculoFila[]>('/vehiculos')); }
@@ -50,12 +57,13 @@ const Vehicles: React.FC = () => {
     }
   };
 
-  const termino = searchTerm.toLowerCase();
+  // Búsqueda por dueño, placa, marca/modelo, chasis o IMEI: en un robo hay que encontrar el vehículo rápido.
+  const termino = searchTerm.trim().toLowerCase();
   const filteredVehicles = vehicles.filter(v =>
-    v.cliente_nombre.toLowerCase().includes(termino) ||
-    (v.placa || '').toLowerCase().includes(termino)
+    [v.cliente_nombre, v.placa, v.marca, v.modelo, v.chasis, v.gps?.imei].some(campo => (campo || '').toLowerCase().includes(termino))
   );
 
+  const pagina = usePaginado(filteredVehicles);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -67,7 +75,7 @@ const Vehicles: React.FC = () => {
 
       <input
         type="text"
-        placeholder="Buscar por dueño o placa..."
+        placeholder="Buscar por dueño, placa, marca, chasis o IMEI..."
         className="form-input"
         style={{ marginBottom: '1.5rem', maxWidth: '400px' }}
         value={searchTerm}
@@ -81,7 +89,7 @@ const Vehicles: React.FC = () => {
             <p>No se encontraron vehículos.</p>
           </div>
         ) : (
-          filteredVehicles.map(v => (
+          pagina.visibles.map(v => (
             <div key={v.id} className="vehicle-card">
               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                 {v.miniatura ? (
@@ -109,11 +117,15 @@ const Vehicles: React.FC = () => {
                     {v.placa && <span className="vehicle-tag">Placa: {v.placa}</span>}
                     <span className="vehicle-tag">Color: {v.color || 'N/A'}</span>
                     {v.gps && <span className="vehicle-tag">GPS: {v.gps.imei}</span>}
+                    <EstadoGps imei={v.gps?.imei} estados={estados} />
                     {v.imagenes > 0 && <span className="vehicle-tag">📷 {v.imagenes} foto(s)</span>}
                   </div>
                 </div>
               </div>
               <div className="entity-actions">
+                <button className="btn-icon" aria-label="Ubicación y fotos" title="Ubicación y fotos" onClick={() => setUbicacionDe(v)}>
+                  <MapPin size={18} />
+                </button>
                 <button className="btn-icon" aria-label="Editar vehículo" onClick={() => handleOpenEdit(v)}>
                   <Pencil size={18} />
                 </button>
@@ -125,6 +137,7 @@ const Vehicles: React.FC = () => {
           ))
         )}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer
         isOpen={isDrawerOpen}
@@ -137,6 +150,11 @@ const Vehicles: React.FC = () => {
           initialValues={editingVehicle || undefined}
           enviando={isSubmitting}
         />
+      </Drawer>
+
+      <Drawer ancho="amplio" isOpen={ubicacionDe !== null} onClose={() => { setUbicacionDe(null); fetchVehicles(); }}
+        title={ubicacionDe ? `Ubicación y fotos · ${ubicacionDe.placa || [ubicacionDe.marca, ubicacionDe.modelo].filter(Boolean).join(' ') || 'Vehículo'}` : ''}>
+        {ubicacionDe && <PanelUbicacion key={ubicacionDe.id} vehiculo={ubicacionDe} />}
       </Drawer>
 
       {/* Visor de imagen: la URL es temporal y firmada por la API */}

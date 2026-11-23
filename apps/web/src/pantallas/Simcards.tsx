@@ -4,7 +4,11 @@ import { Plus, Pencil, Trash2, Cpu, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Drawer from '../components/Drawer';
 import SimcardForm, { type DatosFormularioSimcard } from '../components/SimcardForm';
+import EstadoGps from '../components/EstadoGps';
+import { useEstadosGps } from '../lib/estadosGps';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 // Función helper para asignar colores a los estados
 const getStatusClass = (status: string) => {
@@ -19,6 +23,7 @@ const getStatusClass = (status: string) => {
 
 const Simcards: React.FC = () => {
   const [simcards, setSimcards] = useState<SimcardFila[]>([]);
+  const estados = useEstadosGps();
   const [searchTerm, setSearchTerm] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SimcardFila | null>(null);
@@ -69,6 +74,7 @@ const Simcards: React.FC = () => {
 
   const filtered = simcards.filter(s => s.numero.includes(searchTerm.replace(/[\s-]+/g, '')));
 
+  const pagina = usePaginado(filtered);
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -89,13 +95,14 @@ const Simcards: React.FC = () => {
             <p>No se encontraron simcards.</p>
           </div>
         ) : (
-          filtered.map(s => (
+          pagina.visibles.map(s => (
             <div key={s.id} className="entity-card">
               <div className="entity-info">
                 <div className="avatar"><Cpu size={18} /></div>
                 <div className="entity-details">
                   <h3>{s.numero}</h3>
                   <p>Vence: {s.fecha_vencimiento || 'N/A'}{s.gps ? ` | GPS: ${s.gps.imei}` : ''}</p>
+                  {s.gps && estados && <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}><EstadoGps imei={s.gps.imei} estados={estados} prefijo="GPS" /></div>}
                 </div>
               </div>
               <div className="entity-actions" style={{ alignItems: 'center' }}>
@@ -108,6 +115,7 @@ const Simcards: React.FC = () => {
           ))
         )}
       </div>
+      <Paginacion paginado={pagina} />
 
       {/* Drawer Agregar/Editar */}
       <Drawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} title={editingItem ? 'Editar Simcard' : 'Nueva Simcard'}>

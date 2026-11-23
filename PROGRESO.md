@@ -168,6 +168,17 @@ Fases 5 → 6 → 7 → 8; la fase 4 (Docker) queda al final. Decisiones de nego
 - [x] Migración 0009 aplicada en Supabase y verificada (`db:verify`, `db:historial`).
 - [ ] Probar la cola en teléfonos reales (modo avión en Android e iPhone).
 
+## WhatsGPS — Comprobación de instalaciones y ubicación compartida
+- [x] Cliente del API de WhatsGPS en la API (sesión con token, zona RD, reintento con token caducado, errores sin credenciales) y configuración opcional `WHATSGPS_*`.
+- [x] Ubicación del teléfono al registrar trabajos de campo (migración 0010, columnas `ubicacion_*`), también en la cola sin conexión.
+- [x] Aprobaciones: "Comprobar en WhatsGPS" con semáforo (IMEI en la cuenta, reporte, distancia al técnico según el historial).
+- [x] Vehículos: ubicación en vivo, fotos y búsqueda por IMEI/chasis; enlaces temporales y revocables (`enlaces_ubicacion`, página pública `/u/<token>`).
+- [x] Pruebas unitarias, de integración, web, e2e, build y capturas en 4 tamaños.
+- [x] Probar con la cuenta real de WhatsGPS en local: el login del manual está obsoleto; el cliente usa el API del portal web (`npm run whatsgps:verificar`, 443 equipos, estado y vencimientos correctos).
+- [x] Aplicar la migración 0010 en Supabase.
+- [ ] Configurar `WHATSGPS_*` (usuario, clave y las cuatro `WHATSGPS_APP_*`) en Render y probar en producción.
+- [ ] Pedir al proveedor el Open API oficial y migrar el cliente cuando llegue; confirmar que 2099-09-09 = sin vencimiento.
+
 ## Fase 4 — Docker (al final, por decisión del usuario)
 - [ ] Imágenes multi-stage de Next.js/API y compose de desarrollo/producción.
 - [ ] PostgreSQL, almacenamiento portable y respaldos con retención.

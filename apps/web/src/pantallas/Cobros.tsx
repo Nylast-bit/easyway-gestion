@@ -7,6 +7,8 @@ import SearchableSelect from '../components/SearchableSelect';
 import EstadoCuentaCliente from '../components/EstadoCuentaCliente';
 import PlanesPanel from '../components/PlanesPanel';
 import { formatearDinero, mensajeError, solicitarApi } from '../lib/api';
+import Paginacion from '../components/Paginacion';
+import { usePaginado } from '../lib/paginado';
 
 // Cobros a clientes: planes recurrentes por vehículo, cargos por periodo y pagos.
 const Cobros: React.FC = () => {
@@ -36,6 +38,7 @@ const Cobros: React.FC = () => {
     finally { setGenerando(false); }
   };
 
+  const pagina = usePaginado(resumen?.deudores ?? []);
   return (
     <div>
       <div className="cabecera-pagina">
@@ -73,13 +76,14 @@ const Cobros: React.FC = () => {
             <Receipt size={48} style={{ margin: '0 auto 1rem', opacity: 0.5 }} />
             <p>No hay saldos pendientes.</p>
           </div>
-        ) : resumen.deudores.map(d => (
+        ) : pagina.visibles.map(d => (
           <button key={d.cliente_id} type="button" className="entity-card cuenta-deudor" onClick={() => setCliente({ id: d.cliente_id, nombre: d.cliente_nombre })}>
             <div className="entity-details"><h3>{d.cliente_nombre}</h3><p>Pendiente {formatearDinero(d.saldo)}</p></div>
             {d.vencido > 0 && <span className="status-tag status-red">Vencido {formatearDinero(d.vencido)}</span>}
           </button>
         ))}
       </div>
+      <Paginacion paginado={pagina} />
 
       <Drawer isOpen={cliente !== null} onClose={() => setCliente(null)} title={cliente ? `Estado de cuenta · ${cliente.nombre}` : ''}>
         {cliente && <EstadoCuentaCliente key={cliente.id} clienteId={cliente.id} onCambio={cargar} />}

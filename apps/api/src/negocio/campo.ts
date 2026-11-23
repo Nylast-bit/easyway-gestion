@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   esquemaTrabajoCampo, normalizarClaveNombre,
-  type ClienteCampo, type PropuestaCampo, type ResumenCostoTecnico, type TrabajoCampo, type VehiculoCampo,
+  type ClienteCampo, type PropuestaCampo, type ResumenCostoTecnico, type TrabajoCampo, type UbicacionTelefono, type VehiculoCampo,
 } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
 import { clientes, gps, gpsAsignaciones, instalaciones, simcards, tecnicos, tiposServicio, usuarios, vehiculoImagenes, vehiculos } from '../db/esquema';
@@ -14,6 +14,12 @@ import { registrarAuditoria } from './auditoria';
 export const describirVehiculo = (v: { marca: string | null; modelo: string | null; placa: string | null }) =>
   `${[v.marca, v.modelo].filter(Boolean).join(' ') || 'Vehículo'} (${v.placa || 'S/P'})`;
 const patron = (texto: string) => `%${texto.replace(/[\\%_]/g, c => `\\${c}`)}%`;
+
+/** Ubicación del teléfono guardada con el trabajo (columnas ubicacion_*), o null si no la hubo. */
+export function ubicacionDe(inst: Pick<typeof instalaciones.$inferSelect, 'ubicacion_lat' | 'ubicacion_lon' | 'ubicacion_precision' | 'ubicacion_at'>): UbicacionTelefono | null {
+  if (inst.ubicacion_lat === null || inst.ubicacion_lon === null || !inst.ubicacion_at) return null;
+  return { lat: inst.ubicacion_lat, lon: inst.ubicacion_lon, precision: inst.ubicacion_precision ?? 0, capturada_at: inst.ubicacion_at.toISOString() };
+}
 
 /** Trabajos (instalaciones) con datos de la propuesta cuando aún no hay vehículo/GPS enlazados. */
 export async function listarTrabajos(bd: Pick<BaseDatos, 'select'>, filtros: SQL[], conCoincidencias = false): Promise<TrabajoCampo[]> {
@@ -50,6 +56,7 @@ export async function listarTrabajos(bd: Pick<BaseDatos, 'select'>, filtros: SQL
       imei: f.imei ?? p?.imei ?? '', sim: f.sim ?? p?.sim ?? null, vehiculo_id: f.inst.vehiculo_id,
       costo_tecnico: f.inst.costo_tecnico, costo_pagado_at: f.inst.costo_pagado_at?.toISOString() ?? null,
       tecnico_nombre: f.tecnico_nombre, registrada_por_nombre: f.registrada_por_nombre, fotos: f.fotos, propuesta: p,
+      ubicacion: ubicacionDe(f.inst),
       coincidencias: { clientes: [], vehiculos: [], gps: null, simcard: null },
     };
     if (conCoincidencias && p && f.inst.aprobacion === 'Pendiente') fila.coincidencias = await buscarCoincidencias(bd, p);
@@ -146,6 +153,9 @@ export function crearRutasCampo(bd: BaseDatos) {
           aprobacion: 'Pendiente', estado: 'Completado', vehiculo_id: datos.vehiculo_id, tecnico_id: ficha, registrada_por: usuario.id,
           tipo_servicio_id: datos.tipo_servicio_id, fecha_instalacion: new Date(datos.fecha_instalacion), notas: datos.notas, propuesta,
           clave_idempotencia: datos.clave_idempotencia,
+          ubicacion_lat: datos.ubicacion?.lat ?? null, ubicacion_lon: datos.ubicacion?.lon ?? null,
+          ubicacion_precision: datos.ubicacion?.precision ?? null,
+          ubicacion_at: datos.ubicacion ? new Date(datos.ubicacion.capturada_at) : null,
         }).onConflictDoNothing({ target: instalaciones.clave_idempotencia }).returning({ id: instalaciones.id });
         if (!fila) {
           const [previo] = await tx.select({ id: instalaciones.id, registrada_por: instalaciones.registrada_por }).from(instalaciones)
@@ -153,7 +163,9 @@ export function crearRutasCampo(bd: BaseDatos) {
           if (previo?.registrada_por !== usuario.id) throw new ErrorHttp(409, 'Esa clave de envío ya se usó');
           return { id: previo.id, repetido: true };
         }
-        await registrarAuditoria(tx, usuario, 'registrar', 'instalacion', fila.id, { imei: datos.imei, cliente_nuevo: Boolean(datos.cliente_nuevo), vehiculo_nuevo: Boolean(datos.vehiculo_nuevo) });
+        await registrarAuditoria(tx, usuario, 'registrar', 'instalacion', fila.id, {
+          imei: datos.imei, cliente_nuevo: Boolean(datos.cliente_nuevo), vehiculo_nuevo: Boolean(datos.vehiculo_nuevo), con_ubicacion: Boolean(datos.ubicacion),
+        });
         return { id: fila.id, repetido: false };
       });
       const [trabajo] = await listarTrabajos(bd, [eq(instalaciones.id, id)]);
