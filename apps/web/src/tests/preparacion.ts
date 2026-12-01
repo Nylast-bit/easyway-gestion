@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
-import { enrutador } from './enrutador';
+import { enrutador, rutaActual } from './enrutador';
 
 afterEach(cleanup);
 
@@ -19,10 +19,11 @@ export function respuestaPorDefecto(url: string) {
 beforeEach(() => {
   enrutador.push.mockReset();
   enrutador.replace.mockReset();
+  rutaActual.valor = '/';
   vi.stubGlobal('fetch', vi.fn(async (url: string) => respuestaPorDefecto(url)));
 });
 
 vi.mock('next/navigation', async () => {
-  const { enrutador } = await import('./enrutador');
-  return { usePathname: () => '/', useRouter: () => enrutador };
+  const { enrutador, rutaActual } = await import('./enrutador');
+  return { usePathname: () => rutaActual.valor, useRouter: () => enrutador };
 });

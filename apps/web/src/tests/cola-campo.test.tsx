@@ -90,7 +90,7 @@ test('sin señal: el trabajo y su foto se guardan en el teléfono y se envían s
   expect(llamadas.filter(l => l.metodo === 'POST').map(l => l.url)).toEqual(['/api/campo/trabajos', '/api/fotos/trabajo/21']);
   expect(avisos.success).toHaveBeenCalledWith('Se envió el trabajo guardado sin señal');
   expect(await listarBorradores(tecnico.id)).toEqual([]);
-});
+}, 15_000); // Recorre IndexedDB, fotos y reintentos: con toda la suite en paralelo puede pasar de 5 s.
 
 test('la señal se corta a mitad: el reintento reusa la clave y solo sube las fotos que faltaban', async () => {
   // Se pierde la respuesta del trabajo: queda en cola con la misma clave.
@@ -153,7 +153,7 @@ test('solo se ven y envían los borradores de la cuenta; al cerrar sesión se bo
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   render(<MainLayout><h1>Contenido</h1></MainLayout>);
   // El menú del técnico aparece cuando la sesión ya cargó.
-  await screen.findByRole('link', { name: /Trabajo de campo/ });
+  await screen.findByRole('link', { name: /Registrar/ });
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
   await waitFor(() => expect(posts('/api/auth/logout')).toHaveLength(1));
   expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/^Tienes \d trabajo\(s\) sin enviar/));

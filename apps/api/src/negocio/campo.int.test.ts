@@ -115,6 +115,14 @@ test('flujo completo: registro en campo, aprobación con unión de duplicados, i
   expect(await contar('instalaciones WHERE costo_pagado_at IS NOT NULL')).toBe(0);
   expect((await api('/costos-tecnicos/pagar', { cuerpo: { instalacion_ids: ids, referencia: 'Transferencia 0042' } })).datos).toEqual({ marcados: 2, total: 1700 });
   expect((await api('/campo/costos', { quien: 'tec.a' })).datos).toMatchObject({ total: 1700, pagado: 1700, pendiente: 0 });
+  // Inicio del técnico: 2 instalaciones del mismo GPS, todo pagado.
+  expect((await api('/campo/panel', { quien: 'tec.a' })).datos).toMatchObject({ instalaciones: 2, pendientes_aprobacion: 0, gps_asignados: 1, pagado: 1700, pendiente_pago: 0 });
+  expect((await api('/campo/panel')).estado).toBe(403);
+  // Filtro por cliente: opciones dentro del alcance de cada cuenta.
+  expect((await api('/instalaciones/clientes', { quien: 'tec.b' })).datos).toEqual([{ id: existente.id, nombre: 'FLOTA DEL ESTE', total: 1 }]);
+  expect((await api('/instalaciones/clientes')).datos).toEqual([{ id: existente.id, nombre: 'FLOTA DEL ESTE', total: 3 }]);
+  expect((await api(`/instalaciones?cliente_id=${existente.id}`, { quien: 'tec.a' })).datos).toHaveLength(2);
+  expect((await api(`/instalaciones?cliente_id=${existente.id + 1000}`)).datos).toEqual([]);
   expect((await api(`/costos-tecnicos/${ids[0]}`, { metodo: 'PUT', cuerpo: { costo_tecnico: 1300 } })).estado).toBe(409);
   expect((await api(`/costos-tecnicos/${ids[0]}/desmarcar`, { cuerpo: { motivo: 'Transferencia rechazada' } })).estado).toBe(204);
   const auditoria = (await api(`/auditoria?entidad=instalacion&entidad_id=${ids[0]}`)).datos;

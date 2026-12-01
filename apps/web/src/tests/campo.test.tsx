@@ -52,11 +52,10 @@ test('técnico: registra un trabajo con cliente y vehículo nuevos y ve el estad
   });
 });
 
-test('aprobaciones: propone unir el cliente duplicado, avisa del GPS instalado y envía costo y plan', async () => {
+test('aprobaciones: propone unir el cliente duplicado, avisa del GPS instalado y envía el costo (sin plan de cobro)', async () => {
   const pendiente = { ...trabajoBase, coincidencias: { clientes: [{ id: 50, nombre: 'FLOTA DEL ESTE' }], vehiculos: [], gps: { id: 9, estado: 'Instalado', vehiculo: 'KIA RIO (A000001)' }, simcard: null } };
   const llamadas = simularApi({
     'GET /api/aprobaciones': () => Response.json([pendiente]),
-    'GET /api/planes': () => Response.json([{ id: 1, nombre: 'Plan Anual', periodicidad: 'Anual', precio: 5500, activo: true, servicios_activos: 0 }]),
     'POST /api/aprobaciones/21/aprobar': () => Response.json({ ...pendiente, aprobacion: 'Aprobada' }),
   });
   render(<Aprobaciones />);
@@ -64,10 +63,10 @@ test('aprobaciones: propone unir el cliente duplicado, avisa del GPS instalado y
   expect(screen.getByLabelText('Cliente')).toHaveValue('50');
   expect(screen.getByText(/El GPS ya existe \(Instalado en KIA RIO \(A000001\)\)/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Costo del técnico (RD$) *'), { target: { value: '1200' } });
-  fireEvent.change(screen.getByLabelText('Plan de cobro'), { target: { value: '1' } });
+  expect(screen.queryByLabelText('Plan de cobro')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Aprobar' }));
   await waitFor(() => expect(llamadas.find(l => l.url === '/api/aprobaciones/21/aprobar')?.cuerpo)
-    .toEqual({ costo_tecnico: '1200', cliente_id: '50', vehiculo_id: '', plan_id: '1' }));
+    .toEqual({ costo_tecnico: '1200', cliente_id: '50', vehiculo_id: '' }));
 });
 
 test('costos: elige trabajos y marca el pago con su total', async () => {

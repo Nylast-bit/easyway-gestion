@@ -179,6 +179,16 @@ Fases 5 → 6 → 7 → 8; la fase 4 (Docker) queda al final. Decisiones de nego
 - [ ] Configurar `WHATSGPS_*` (usuario, clave y las cuatro `WHATSGPS_APP_*`) en Render y probar en producción.
 - [ ] Pedir al proveedor el Open API oficial y migrar el cliente cuando llegue; confirmar que 2099-09-09 = sin vencimiento.
 
+## Reestructuración técnico/admin (diciembre 2026)
+- [x] Inicio del técnico: instalaciones totales, GPS asignados y dinero pagado (`GET /campo/panel`); menú Inicio / Instalaciones / Registrar (lateral en PC, inferior en el teléfono).
+- [x] Instalaciones con filtros de hoy, día específico, semana, mes, mes concreto, año, todo o rango, y por cliente (`cliente_id`, `GET /instalaciones/clientes`).
+- [x] Escáner de código de barras para el IMEI (trabajo de campo y formulario de GPS): BarcodeDetector nativo o ZXing; probado con la etiqueta R16 de ejemplo (Code 128).
+- [x] Cobros a clientes fuera de la web (menú, pantalla, plan en Aprobaciones y opción del importador); API y datos intactos.
+- [x] Pruebas web, integración, e2e, build y capturas en 4 tamaños.
+- [ ] Probar el escáner en teléfonos reales (Android e iPhone) sobre HTTPS.
+- [x] Decidido (2026-12-01): la API y las tablas de cobros se conservan ocultas, sin pantallas.
+- [ ] Commit.
+
 ## Fase 4 — Docker (al final, por decisión del usuario)
 - [ ] Imágenes multi-stage de Next.js/API y compose de desarrollo/producción.
 - [ ] PostgreSQL, almacenamiento portable y respaldos con retención.

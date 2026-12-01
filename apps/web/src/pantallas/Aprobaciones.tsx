@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ClipboardCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import type { PlanFila, TrabajoCampo } from '@easyway/shared';
+import type { TrabajoCampo } from '@easyway/shared';
 import Drawer from '../components/Drawer';
 import GaleriaFotos from '../components/GaleriaFotos';
 import ComprobacionWhatsGps, { UbicacionTecnico } from '../components/ComprobacionWhatsGps';
@@ -13,9 +13,8 @@ import { usePaginado } from '../lib/paginado';
 // hace las asignaciones en una sola transacción; el costo del técnico se fija aquí.
 const Aprobaciones: React.FC = () => {
   const [pendientes, setPendientes] = useState<TrabajoCampo[]>([]);
-  const [planes, setPlanes] = useState<PlanFila[]>([]);
   const [actual, setActual] = useState<TrabajoCampo | null>(null);
-  const [decision, setDecision] = useState({ costo_tecnico: '', cliente_id: '', vehiculo_id: '', plan_id: '' });
+  const [decision, setDecision] = useState({ costo_tecnico: '', cliente_id: '', vehiculo_id: '' });
   const [enviando, setEnviando] = useState(false);
 
   const cargar = useCallback(async () => {
@@ -24,13 +23,12 @@ const Aprobaciones: React.FC = () => {
   }, []);
   useEffect(() => {
     void cargar();
-    solicitarApi<PlanFila[]>('/planes').then(lista => setPlanes(lista.filter(p => p.activo))).catch(() => setPlanes([]));
   }, [cargar]);
 
   const abrir = (t: TrabajoCampo) => {
     setActual(t);
     // Si hay un único cliente con el mismo nombre se propone unirlo; el admin decide.
-    setDecision({ costo_tecnico: '', cliente_id: t.coincidencias.clientes.length === 1 ? String(t.coincidencias.clientes[0].id) : '', vehiculo_id: '', plan_id: '' });
+    setDecision({ costo_tecnico: '', cliente_id: t.coincidencias.clientes.length === 1 ? String(t.coincidencias.clientes[0].id) : '', vehiculo_id: '' });
   };
 
   const aprobar = async (e: React.FormEvent) => {
@@ -124,19 +122,10 @@ const Aprobaciones: React.FC = () => {
                 </select>
               </div>
             )}
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label" htmlFor="aprobar-costo">Costo del técnico (RD$) *</label>
-                <input id="aprobar-costo" className="form-input" inputMode="decimal" required value={decision.costo_tecnico}
-                  onChange={e => setDecision({ ...decision, costo_tecnico: e.target.value.replace(/[^\d.]/g, '') })} />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="aprobar-plan">Plan de cobro</label>
-                <select id="aprobar-plan" className="form-select" value={decision.plan_id} onChange={e => setDecision({ ...decision, plan_id: e.target.value })}>
-                  <option value="">Sin plan</option>
-                  {planes.map(pl => <option key={pl.id} value={pl.id}>{pl.nombre}</option>)}
-                </select>
-              </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="aprobar-costo">Costo del técnico (RD$) *</label>
+              <input id="aprobar-costo" className="form-input" inputMode="decimal" required value={decision.costo_tecnico}
+                onChange={e => setDecision({ ...decision, costo_tecnico: e.target.value.replace(/[^\d.]/g, '') })} />
             </div>
             <GaleriaFotos key={`trabajo-${actual.id}`} trabajoId={actual.id} titulo="Fotos tomadas en el trabajo" />
             {actual.vehiculo_id && <GaleriaFotos key={actual.vehiculo_id} vehiculoId={actual.vehiculo_id} />}

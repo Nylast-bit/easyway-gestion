@@ -58,31 +58,11 @@ const usuarios = [
   { id: 3, nombre: 'Cuenta Desactivada De Prueba', usuario: null, correo: 'pendiente.de.verificar@ejemplo.com.do', rol: 'tecnico', tecnico_id: null, activo: false, correo_verificado: false, bloqueado_hasta: null, tecnico_nombre: null, created_at: '2026-10-03T12:00:00Z' },
 ];
 
-// Cobros y vencimientos (fase 5) con importes grandes y conceptos largos.
+// Planes (los usa el importador) con nombres largos.
 const planes = [
   { id: 1, nombre: 'Plan Anual', periodicidad: 'Anual', precio: 5500, activo: true, servicios_activos: 1284 },
   { id: 2, nombre: 'Plan Anual (Sin monitoreo) histórico importado del Excel', periodicidad: 'Anual', precio: 0, activo: false, servicios_activos: 0 },
 ];
-const cargoBase = { cliente_id: 1, cliente_nombre: clientes[0].nombre, servicio_id: 1, motivo_anulacion: null, created_at: '' };
-const estadoCuenta = {
-  cliente: { id: 1, nombre: clientes[0].nombre }, total_cargado: 1250000, total_pagado: 1100500.5, saldo_pendiente: 149499.5,
-  saldo_vencido: 99000, saldo_a_favor: 12500,
-  servicios: [{ id: 1, vehiculo_id: 7, plan_id: 1, plan_nombre: 'Plan Anual', periodicidad: 'Anual', precio: 5500, fecha_inicio: '2025-11-01',
-    proximo_cobro: '2027-11-01', estado: 'Activo', notas: null,
-    vehiculo: { marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', placa: 'L123456', cliente_id: 1, cliente_nombre: clientes[0].nombre } }],
-  cargos: [
-    { ...cargoBase, id: 10, concepto: 'Plan Anual · L123456', periodo_inicio: '2025-11-01', periodo_fin: '2026-10-31', monto: 5500, pagado: 0, saldo: 5500,
-      fecha_vencimiento: '2025-11-01', vencido: true, estado: 'Pendiente', referencia_factura: 'FACT/2026/00247' },
-    { ...cargoBase, id: 11, concepto: 'Plan Anual · L123456', periodo_inicio: '2026-11-01', periodo_fin: '2027-10-31', monto: 5500, pagado: 1500.5, saldo: 3999.5,
-      fecha_vencimiento: '2026-11-01', vencido: false, estado: 'Parcial', referencia_factura: null },
-    { ...cargoBase, id: 12, servicio_id: null, concepto: 'Venta de equipo adicional con instalación de botón de pánico y corte de motor', periodo_inicio: null, periodo_fin: null,
-      monto: 2700, pagado: 0, saldo: 0, fecha_vencimiento: '2026-09-01', vencido: false, estado: 'Anulado', referencia_factura: null,
-      motivo_anulacion: 'Cortesía acordada con el cliente por retraso en la instalación' },
-  ],
-  pagos: [{ id: 5, cliente_id: 1, cliente_nombre: clientes[0].nombre, fecha: '2026-10-05', monto: 1250000, metodo: 'Transferencia',
-    referencia: 'Transferencia BHD 0098812233445566 · FACT/2026/00240', notas: null, aplicado: 1237500, sin_aplicar: 12500, anulado: false,
-    motivo_anulacion: null, aplicaciones: [], created_at: '' }],
-};
 const vencimientos = [
   { tipo: 'gps', id: 11, identificador: gps[0].imei, fecha: '2026-10-10', dias_restantes: -8,
     vehiculo: { id: 7, descripcion: 'TOYOTA HILUX DOBLE CABINA (L123456)', cliente_nombre: clientes[0].nombre } },
@@ -200,9 +180,8 @@ async function simularApi(page: Page) {
     '/api/tipos-servicio?activos=1': [{ id: 1, nombre: 'Instalación', activo: true }, { id: 3, nombre: 'Mantenimiento', activo: true }],
     '/api/tipos-servicio': [{ id: 1, nombre: 'Instalación', activo: true }, { id: 3, nombre: 'Mantenimiento', activo: true }, { id: 4, nombre: 'Cambio de equipo', activo: true }],
     '/api/planes': planes,
-    '/api/cobros/resumen': { pendiente: 1499999.5, vencido: 999000, clientes_con_deuda: 2, cobrado_mes: 12500000, por_generar: 18,
-      deudores: [{ cliente_id: 1, cliente_nombre: clientes[0].nombre, saldo: 149499.5, vencido: 99000 }, { cliente_id: 2, cliente_nombre: clientes[1].nombre, saldo: 5500, vencido: 0 }] },
-    '/api/cobros/estado-cuenta/1': estadoCuenta,
+    '/api/instalaciones/clientes': clientes.map((c, i) => ({ id: c.id, nombre: c.nombre, total: 120 - i })),
+    '/api/campo/panel': { instalaciones: 1284, pendientes_aprobacion: 3, gps_asignados: 1190, pagado: 1539999.5, pendiente_pago: 55200, instalaciones_mes: 27 },
     // Más de 20 filas para que se vea el paginado.
     '/api/vencimientos?dias=30': [...vencimientos, ...Array.from({ length: 22 }, (_, i) => ({ tipo: 'simcard', id: 100 + i,
       identificador: `80955500${String(i).padStart(2, '0')}`, fecha: '2026-11-30', dias_restantes: 12,
@@ -234,7 +213,9 @@ async function simularApi(page: Page) {
   };
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
-    return route.fulfill({ json: datos[url.pathname + url.search] ?? [] });
+    // Instalaciones con filtros (periodo, cliente…): mismos datos que sin filtrar.
+    const sinFiltros = url.pathname.startsWith('/api/instalaciones') ? datos[url.pathname] : undefined;
+    return route.fulfill({ json: datos[url.pathname + url.search] ?? sinFiltros ?? [] });
   });
   await page.route('**/api/vehiculos/7/enlaces', route => (route.request().method() === 'POST'
     ? route.fulfill({ status: 201, json: { ...enlacesVehiculo[0], id: 4, token: TOKEN_ENLACE } })
@@ -336,7 +317,7 @@ for (const tamano of TAMANOS) {
         ['03-dashboard', '/', 'Dashboard'], ['04-clientes', '/clients', 'Clientes'], ['05-tecnicos', '/technicians', 'Técnicos'],
         ['06-vehiculos', '/vehicles', 'Vehículos'], ['07-gps', '/gps', 'GPS'], ['08-simcards', '/simcards', 'Simcards'],
         ['09-instalaciones', '/installations', 'Instalaciones'], ['14-usuarios', '/users', 'Usuarios'],
-        ['16-cobros', '/billing', 'Cobros'], ['19-vencimientos', '/expirations', 'Vencimientos'],
+        ['19-vencimientos', '/expirations', 'Vencimientos'],
         ['23-costos-tecnicos', '/technician-costs', 'Costos de técnicos'],
       ] as const;
       for (const [nombre, ruta, titulo] of pantallas) {
@@ -395,17 +376,6 @@ for (const tamano of TAMANOS) {
       await expect(page.getByText('Nueva cuenta')).toBeVisible();
       await capturar('15-formulario-usuario');
 
-      await page.goto('/billing');
-      await page.getByRole('button', { name: new RegExp(clientes[0].nombre) }).click();
-      await expect(page.getByText(`Estado de cuenta · ${clientes[0].nombre}`)).toBeVisible();
-      await page.getByRole('button', { name: /Registrar pago/ }).click();
-      await capturar('17-estado-cuenta');
-
-      await page.goto('/billing');
-      await page.getByRole('button', { name: /Planes/ }).click();
-      await expect(page.getByText('Plan Anual (Sin monitoreo) histórico importado del Excel')).toBeVisible();
-      await capturar('18-planes');
-
       await page.goto('/import');
       await page.getByRole('button', { name: /copia revisada/ }).click();
       await expect(page.getByRole('button', { name: 'Confirmar importación' })).toBeVisible();
@@ -445,6 +415,10 @@ for (const tamano of TAMANOS) {
       await page.route('**/api/auth/sesion', route => route.fulfill({ json: { usuario: { ...usuarioPrueba, nombre: tecnicos[0].nombre, rol: 'tecnico', tecnico_id: 1 } } }));
       await page.route('**/api/campo/trabajos', route => route.fulfill({ json: trabajosTecnico }));
       await page.route('**/api/campo/costos', route => route.fulfill({ json: { tecnico_id: 1, tecnico_nombre: tecnicos[0].nombre, trabajos: 128, total: 153600, pagado: 98400, pendiente: 55200 } }));
+      // Inicio del técnico: su resumen y el menú (lateral en PC, inferior en el teléfono).
+      await page.goto('/');
+      await expect(page.getByText('Instalaciones totales')).toBeVisible();
+      await capturar('21j-inicio-tecnico');
       await page.goto('/field');
       await expect(page.getByRole('heading', { name: 'Trabajo de campo' })).toBeVisible();
       await capturar('21-trabajo-campo');
@@ -469,6 +443,11 @@ for (const tamano of TAMANOS) {
       await expect(page.getByText(/Ubicación lista/)).toBeVisible();
       await page.getByText(/Ubicación lista/).scrollIntoViewIfNeeded();
       await capturar('21i-ubicacion-tecnico');
+      // Escáner del IMEI: la cámara falsa de Chromium no lee códigos; se ve el visor con la guía.
+      await page.getByRole('button', { name: 'Escanear IMEI con la cámara' }).click();
+      await expect(page.getByRole('dialog', { name: 'Escanear IMEI' })).toBeVisible();
+      await capturar('21k-escaner-imei');
+      await page.getByRole('button', { name: 'Escribir a mano' }).click();
       await expect(page.getByRole('button', { name: 'Enviar trabajo' })).toBeInViewport({ ratio: 1 });
       // Fotos de un trabajo pendiente desde "Mis trabajos".
       await page.goto('/field');
@@ -505,6 +484,10 @@ for (const tamano of TAMANOS) {
       await page.goto('/installations');
       await expect(page.getByRole('heading', { name: 'Mis instalaciones' })).toBeVisible();
       await capturar('21e-mis-instalaciones');
+      await page.getByLabel('Periodo').selectOption('mes_puntual');
+      await page.getByLabel('Cliente').selectOption(String(clientes[0].id));
+      await expect(page.getByLabel('Mes', { exact: true })).toBeVisible();
+      await capturar('21l-filtros-tecnico');
       await page.getByRole('button', { name: 'Actualizar avance' }).first().click();
       await expect(page.getByRole('button', { name: 'Guardar avance' })).toBeInViewport({ ratio: 1 });
       await capturar('21h-actualizar-avance');

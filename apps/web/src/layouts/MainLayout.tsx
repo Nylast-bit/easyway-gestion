@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Users, Wrench, Car, Satellite, Cpu, ClipboardList, LayoutDashboard, Search, LogOut, UserCog, Receipt, CalendarClock, FileUp, Smartphone, ClipboardCheck, HandCoins } from 'lucide-react';
+import { Users, Wrench, Car, Satellite, Cpu, ClipboardList, LayoutDashboard, Search, LogOut, UserCog, CalendarClock, FileUp, Smartphone, ClipboardCheck, HandCoins } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { UsuarioSesion } from '@easyway/shared';
 import GlobalSearch from '../components/GlobalSearch';
+import BotonInstalar from '../components/BotonInstalar';
 import CambiarContrasena from '../components/CambiarContrasena';
 import { ErrorApi, solicitarApi } from '../lib/api';
 import { ContextoSesion, RUTAS_TECNICO } from '../lib/sesion';
@@ -23,11 +24,12 @@ const navItems = [
   { to: '/field', icon: Smartphone, label: 'Trabajo de campo' },
   { to: '/approvals', icon: ClipboardCheck, label: 'Aprobaciones' },
   { to: '/technician-costs', icon: HandCoins, label: 'Costos técnicos' },
-  { to: '/billing', icon: Receipt, label: 'Cobros' },
   { to: '/expirations', icon: CalendarClock, label: 'Vencimientos' },
   { to: '/import', icon: FileUp, label: 'Importar' },
   { to: '/users', icon: UserCog, label: 'Usuarios' },
 ];
+
+const nombresTecnico: Record<string, string> = { '/': 'Inicio', '/installations': 'Instalaciones', '/field': 'Registrar' };
 
 // El menú puede desplazarse en pantallas bajas: el tooltip es `fixed` (no lo recorta el scroll del menú)
 // y toma la altura real del icono al pasar el ratón o enfocarlo con el teclado.
@@ -61,7 +63,10 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   useEffect(() => {
     if (usuario && !rutaPermitida) router.replace(RUTAS_TECNICO[0]);
   }, [usuario, rutaPermitida, router]);
-  const elementos = esTecnico ? navItems.filter(item => RUTAS_TECNICO.includes(item.to)) : navItems.filter(item => item.to !== '/field');
+  // El técnico ve el menú en el orden de RUTAS_TECNICO y con nombres pensados para él.
+  const elementos = esTecnico
+    ? RUTAS_TECNICO.flatMap(ruta => navItems.filter(item => item.to === ruta)).map(item => ({ ...item, label: nombresTecnico[item.to] ?? item.label }))
+    : navItems.filter(item => item.to !== '/field');
 
   // Trabajos guardados sin señal: se envían solos al abrir la app o volver la conexión.
   useEnvioAutomatico(esTecnico && usuario?.tecnico_id && !usuario.debe_cambiar_contrasena ? usuario.id : null);
@@ -134,6 +139,7 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             </div>
           )}
           <div className="cabecera-usuario">
+            <BotonInstalar variante="cabecera" />
             <div className="cabecera-nombre">
               <span>{usuario?.nombre ?? ' '}</span>
               <small>{usuario ? (usuario.rol === 'admin' ? 'Administrador' : 'Técnico') : ''}</small>

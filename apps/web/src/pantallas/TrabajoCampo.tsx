@@ -5,7 +5,7 @@ import { tiposVehiculo, type ClienteCampo, type ResumenCostoTecnico, type TipoSe
 import Drawer from '../components/Drawer';
 import GaleriaFotos from '../components/GaleriaFotos';
 import FotosPendientes from '../components/FotosPendientes';
-import BotonInstalar from '../components/BotonInstalar';
+import CampoImei from '../components/CampoImei';
 import { prepararFoto } from '../lib/imagenes';
 import { aFechaHoraLocal, desdeFechaHoraLocal, formatearDinero, formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import { useSesion } from '../lib/sesion';
@@ -187,7 +187,6 @@ const TrabajoCampo: React.FC = () => {
       <div className="cabecera-pagina">
         <h1 style={{ fontSize: '1.5rem', fontWeight: '700' }}>Trabajo de campo</h1>
         <div className="cabecera-acciones">
-          <BotonInstalar />
           <button className="btn-primary" onClick={nuevo}><Plus size={18} /> Nuevo trabajo</button>
         </div>
       </div>
@@ -326,7 +325,7 @@ const TrabajoCampo: React.FC = () => {
           <div className="form-row">
             <div className="form-group">
               <label className="form-label" htmlFor="campo-imei">IMEI *</label>
-              <input id="campo-imei" className="form-input" inputMode="numeric" maxLength={20} required value={f.imei} onChange={e => setF({ ...f, imei: e.target.value.replace(/[^\d\s]/g, '') })} />
+              <CampoImei id="campo-imei" required value={f.imei} onChange={imei => setF(prev => ({ ...prev, imei }))} />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="campo-sim">SIM</label>

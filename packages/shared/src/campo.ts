@@ -94,4 +94,10 @@ export interface CostoTecnicoFila {
   cliente_nombre: string; vehiculo_descripcion: string; costo: number; pagado_at: string | null; referencia: string | null;
 }
 
+/** Panel de inicio del técnico: sus instalaciones, GPS y lo que se le ha pagado. */
+export interface PanelTecnico {
+  instalaciones: number; pendientes_aprobacion: number; gps_asignados: number;
+  pagado: number; pendiente_pago: number; instalaciones_mes: number;
+}
+
 export interface ResumenCostoTecnico { tecnico_id: number; tecnico_nombre: string; trabajos: number; total: number; pagado: number; pendiente: number }

@@ -4,7 +4,7 @@ import MainLayout from '../layouts/MainLayout';
 import Installations from '../pantallas/Installations';
 import GaleriaFotos from '../components/GaleriaFotos';
 import { ContextoSesion } from '../lib/sesion';
-import { enrutador } from './enrutador';
+import { enrutador, rutaActual } from './enrutador';
 import { respuestaPorDefecto } from './preparacion';
 
 const avisos = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -28,11 +28,12 @@ function simularApi(rutas: Record<string, () => Response>) {
   return llamadas;
 }
 
-test('un técnico solo ve Instalaciones en el menú y se le redirige desde rutas de administración', async () => {
+test('un técnico ve Inicio, Instalaciones y Registrar, y se le redirige desde rutas de administración', async () => {
+  rutaActual.valor = '/users';
   simularApi({ 'GET /api/auth/sesion': () => Response.json({ usuario: tecnico }) });
   render(<MainLayout><h1>Dashboard</h1></MainLayout>);
-  await waitFor(() => expect(enrutador.replace).toHaveBeenCalledWith('/field'));
-  expect(screen.getAllByRole('link').map(l => l.getAttribute('aria-label'))).toEqual(['Instalaciones', 'Trabajo de campo']);
+  await waitFor(() => expect(enrutador.replace).toHaveBeenCalledWith('/'));
+  expect(screen.getAllByRole('link').map(l => l.getAttribute('aria-label'))).toEqual(['Inicio', 'Instalaciones', 'Registrar']);
   // El contenido de administración no llega a montarse (no hace peticiones que darían 403).
   expect(screen.queryByRole('heading', { name: 'Dashboard' })).not.toBeInTheDocument();
   expect(screen.queryByText(/Buscar\.\.\./)).not.toBeInTheDocument();

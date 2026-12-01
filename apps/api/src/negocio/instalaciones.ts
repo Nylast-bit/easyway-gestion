@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { and, asc, desc, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import {
   esquemaAvanceInstalacion, esquemaFiltroInstalaciones, esquemaInstalacion,
-  type DatosInstalacion, type InstalacionFila, type ResumenInstalaciones, type UsuarioSesion,
+  type ClienteInstalaciones, type DatosInstalacion, type InstalacionFila, type ResumenInstalaciones, type UsuarioSesion,
 } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
 import { clientes, gps, instalaciones, simcards, tecnicos, tiposServicio, vehiculos } from '../db/esquema';
@@ -63,6 +63,7 @@ export function crearRutasInstalaciones(bd: BaseDatos) {
     else if (tecnico === null && typeof f.tecnico === 'number') filtros.push(eq(instalaciones.tecnico_id, f.tecnico));
     if (f.tipo_servicio_id) filtros.push(eq(instalaciones.tipo_servicio_id, f.tipo_servicio_id));
     if (f.estado) filtros.push(eq(instalaciones.estado, f.estado));
+    if (f.cliente_id) filtros.push(sql`${instalaciones.vehiculo_id} IN (SELECT ${vehiculos.id} FROM ${vehiculos} WHERE ${vehiculos.cliente_id} = ${f.cliente_id})`);
     return filtros;
   }
 
@@ -88,6 +89,17 @@ export function crearRutasInstalaciones(bd: BaseDatos) {
         por_tipo: porTipo,
       };
       return c.json(resumen);
+    })
+    // Clientes con instalaciones aprobadas (un técnico solo ve los suyos): opciones del filtro por cliente.
+    .get('/clientes', async c => {
+      const tecnico = fichaTecnico(c.get('usuario'));
+      const total = sql<number>`count(*)`.mapWith(Number);
+      const filas: ClienteInstalaciones[] = await bd.select({ id: clientes.id, nombre: clientes.nombre, total }).from(instalaciones)
+        .innerJoin(vehiculos, eq(vehiculos.id, instalaciones.vehiculo_id))
+        .innerJoin(clientes, eq(clientes.id, vehiculos.cliente_id))
+        .where(and(eq(instalaciones.aprobacion, 'Aprobada'), ...alcance(tecnico)))
+        .groupBy(clientes.id).orderBy(asc(clientes.nombre));
+      return c.json(filas);
     })
     .get('/:id', async c => c.json(await uno(leerId(c), fichaTecnico(c.get('usuario')))))
     .patch('/:id/avance', async c => {

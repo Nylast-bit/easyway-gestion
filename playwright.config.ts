@@ -10,7 +10,11 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /capturas\.spec\.ts/ },
     // Revisión visual en móvil, tablet, laptop y PC: npm run test:capturas (capturas/ ignorado por Git).
-    { name: 'capturas', use: { ...devices['Desktop Chrome'] }, testMatch: /capturas\.spec\.ts/ },
+    // Cámara falsa de Chromium para ver el visor del escáner de IMEI (no lee códigos).
+    { name: 'capturas', testMatch: /capturas\.spec\.ts/, use: {
+      ...devices['Desktop Chrome'], permissions: ['geolocation', 'camera'],
+      launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+    } },
   ],
   webServer: {
     command: 'npm run dev --workspace=@easyway/web -- --hostname 127.0.0.1 --port 3100',

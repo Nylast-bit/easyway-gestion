@@ -49,7 +49,8 @@ const Importar: React.FC = () => {
 
   const abrir = async (importacion: ImportacionFila) => {
     setActual(importacion);
-    setOpciones(importacion.opciones);
+    // Ya no se cobra a clientes desde la app: la importación nunca crea planes de cobro.
+    setOpciones(importacion.opciones && { ...importacion.opciones, crear_servicios: false });
     setResumen(importacion.resumen);
     setProblemas([]);
     if (importacion.estado === 'Analizada') {
@@ -144,8 +145,7 @@ const Importar: React.FC = () => {
           {n && (
             <div className="importacion-conteos">
               {([['Clientes', n.clientes, resumen.existentes.clientes], ['Vehículos', n.vehiculos, resumen.existentes.vehiculos], ['GPS', n.gps, resumen.existentes.gps],
-                ['SIM', n.simcards, resumen.existentes.simcards], ['Instalaciones', n.instalaciones, 0], ['Técnicos', n.tecnicos, 0], ['Planes', n.planes, 0],
-                ['Planes de cobro', n.servicios, 0]] as const).map(([etiqueta, nuevos, reutilizados]) => (
+                ['SIM', n.simcards, resumen.existentes.simcards], ['Instalaciones', n.instalaciones, 0], ['Técnicos', n.tecnicos, 0], ['Planes', n.planes, 0]] as const).map(([etiqueta, nuevos, reutilizados]) => (
                 <div key={etiqueta}><strong>{nuevos}</strong><small>{etiqueta}{reutilizados ? ` · ${reutilizados} ya existían` : ''}</small></div>
               ))}
             </div>
@@ -170,12 +170,6 @@ const Importar: React.FC = () => {
                   ))}
                 </div>
               ))}
-              <label className="importacion-opcion">
-                <input type="checkbox" checked={opciones.crear_servicios}
-                  onChange={e => { const nuevas = { ...opciones, crear_servicios: e.target.checked }; setOpciones(nuevas);
-                    void solicitarApi<ResumenImportacion>(`/importaciones/${actual.id}/previsualizar`, { cuerpo: nuevas }).then(setResumen).catch(() => undefined); }} />
-                Crear planes de cobro para vehículos con GPS instalado y plan vigente, desde su próxima renovación (no genera deuda de años pasados).
-              </label>
 
               <h3 className="cuenta-titulo">Filas con errores o advertencias ({problemas.length}{problemas.length === 200 ? '+' : ''})</h3>
               <div className="importacion-filas">

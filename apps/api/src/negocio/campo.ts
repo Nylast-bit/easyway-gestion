@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
-  esquemaTrabajoCampo, normalizarClaveNombre,
-  type ClienteCampo, type PropuestaCampo, type ResumenCostoTecnico, type TrabajoCampo, type UbicacionTelefono, type VehiculoCampo,
+  esquemaTrabajoCampo, fechaEnRD, normalizarClaveNombre,
+  type ClienteCampo, type PanelTecnico, type PropuestaCampo, type ResumenCostoTecnico, type TrabajoCampo, type UbicacionTelefono, type VehiculoCampo,
 } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
 import { clientes, gps, gpsAsignaciones, instalaciones, simcards, tecnicos, tiposServicio, usuarios, vehiculoImagenes, vehiculos } from '../db/esquema';
@@ -170,6 +170,21 @@ export function crearRutasCampo(bd: BaseDatos) {
       });
       const [trabajo] = await listarTrabajos(bd, [eq(instalaciones.id, id)]);
       return c.json(trabajo, repetido ? 200 : 201);
+    })
+    // Inicio del técnico: instalaciones aprobadas, GPS distintos que instaló y dinero pagado/pendiente.
+    .get('/panel', async c => {
+      const ficha = exigirTecnico(c.get('usuario'));
+      const inicioMes = `${fechaEnRD().slice(0, 7)}-01T00:00:00-04:00`;
+      const [fila] = await bd.select({
+        instalaciones: sql<number>`count(*) FILTER (WHERE ${instalaciones.aprobacion} = 'Aprobada')`.mapWith(Number),
+        pendientes_aprobacion: sql<number>`count(*) FILTER (WHERE ${instalaciones.aprobacion} = 'Pendiente')`.mapWith(Number),
+        gps_asignados: sql<number>`count(DISTINCT ${instalaciones.gps_id}) FILTER (WHERE ${instalaciones.aprobacion} = 'Aprobada')`.mapWith(Number),
+        pagado: sql<number>`coalesce(sum(${instalaciones.costo_tecnico}) FILTER (WHERE ${instalaciones.aprobacion} = 'Aprobada' AND ${instalaciones.costo_pagado_at} IS NOT NULL), 0)`.mapWith(Number),
+        pendiente_pago: sql<number>`coalesce(sum(${instalaciones.costo_tecnico}) FILTER (WHERE ${instalaciones.aprobacion} = 'Aprobada' AND ${instalaciones.costo_pagado_at} IS NULL), 0)`.mapWith(Number),
+        instalaciones_mes: sql<number>`count(*) FILTER (WHERE ${instalaciones.aprobacion} = 'Aprobada' AND ${instalaciones.fecha_instalacion} >= ${inicioMes}::timestamptz)`.mapWith(Number),
+      }).from(instalaciones).where(eq(instalaciones.tecnico_id, ficha));
+      const panel: PanelTecnico = fila ?? { instalaciones: 0, pendientes_aprobacion: 0, gps_asignados: 0, pagado: 0, pendiente_pago: 0, instalaciones_mes: 0 };
+      return c.json(panel);
     })
     .get('/costos', async c => {
       const ficha = exigirTecnico(c.get('usuario'));

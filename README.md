@@ -95,16 +95,13 @@ Sin credenciales la app funciona igual; esas acciones responden "WhatsGPS no est
 - Fotos: `GET /api/fotos?vehiculo_id=`, `POST /api/fotos` (multipart `vehiculo_id` + `archivo`;
   JPG/PNG/WebP, máx. 8 MB, 5 por vehículo) y `DELETE /api/fotos/:id`.
 
-## Cobros y vencimientos
+## Vencimientos
 
-- **Cobros** (menú): resumen de lo pendiente, vencido y cobrado en el mes; clientes con saldo y su
-  estado de cuenta. Desde ahí se asigna un plan a cada vehículo, se registran pagos (se aplican a
-  los cargos más antiguos; lo que sobra queda a favor), se crean cargos sueltos y se anulan cargos o
-  pagos con motivo. Las facturas fiscales siguen en el sistema contable: se anota su número/NCF.
-- **Generar cargos** crea un cargo por cada periodo vencido de los planes activos; repetirlo no duplica.
-- **Planes**: catálogo editable (hoy Plan Anual RD$5,500). Un plan se desactiva, no se borra.
-- **Vencimientos** (menú): GPS (1 año desde la instalación), SIM (1 año si no tenía fecha) y planes por
-  cobrar en 30/60/90 días o 1 año, con los vencidos primero; la fecha de GPS/SIM se puede corregir.
+- **Cobros a clientes**: retirados de la app (diciembre 2026). La app solo paga a los técnicos y controla
+  vencimientos de equipos y SIM. La API y las tablas de cobros (`planes`, `servicios`, `cargos`, `pagos`)
+  siguen en la base de datos sin pantallas; no se borró ningún dato.
+- **Vencimientos** (menú): GPS (1 año desde la instalación) y SIM (1 año si no tenía fecha) en 30/60/90 días
+  o 1 año, con los vencidos primero; la fecha de GPS/SIM se puede corregir.
 - Todas estas acciones quedan en la auditoría (`GET /api/auditoria`).
 
 ## Importar el Excel
@@ -114,16 +111,20 @@ nada; muestra cuántos clientes, vehículos, GPS, SIM e instalaciones se creará
 advertencias y permite decidir qué hacer con cada técnico, plan y tipo de servicio escrito en el Excel
 (crear, usar uno existente, unir alias como "Gabo" → "Gabo Chamo" o dejar sin técnico/plan). Al confirmar
 todo se crea en una transacción: el historial de cada GPS y SIM se reconstruye por fecha, los GPS quedan
-con vencimiento a 1 año de su última instalación y, si se marca, se crean planes de cobro desde la próxima
-renovación (sin deuda de años pasados). El mismo archivo no se importa dos veces. **Revertir** borra solo lo
+con vencimiento a 1 año de su última instalación (la web ya no crea planes de cobro). El mismo archivo no se importa dos veces. **Revertir** borra solo lo
 importado y se niega si algo creado después lo usa (cargos, pagos, fotos, instalaciones nuevas).
 
 ## Técnicos
 
 Una cuenta con rol técnico debe estar vinculada a su ficha (`tecnico_id`).
 
-- **Trabajo de campo** (pantalla de inicio del técnico, pensada para móvil): registra un trabajo eligiendo
+- **Inicio** (primera pantalla del técnico): instalaciones totales (y del mes), GPS asignados (equipos
+  distintos que instaló) y dinero pagado y pendiente (`GET /api/campo/panel`). Menú lateral en PC e inferior
+  en el teléfono: Inicio, Instalaciones y Registrar.
+- **Registrar / Trabajo de campo** (pensado para móvil): registra un trabajo eligiendo
   cliente y vehículo existentes (búsqueda por nombre) o proponiendo nuevos, con IMEI, SIM, tipo, fecha y notas.
+  El IMEI se puede escanear con la cámara (botón junto al campo; también en el formulario de GPS del admin):
+  detector nativo del navegador en Android/Chrome y ZXing en iPhone; acepta solo 15 dígitos (prefiere Luhn válido).
   Queda **pendiente**: no cambia el inventario hasta que un administrador lo apruebe. Ve sus trabajos
   (pendiente/aprobado/rechazado con motivo) y lo que se le debe y ya cobró.
 - **Fotos del trabajo**: en *Nuevo trabajo* el técnico toma fotos con la cámara del teléfono (una por toque,
@@ -131,13 +132,12 @@ Una cuenta con rol técnico debe estar vinculada a su ficha (`tecnico_id`).
   falla se agrega desde *Mis trabajos* mientras esté pendiente. El admin las ve al aprobar y pasan a la
   galería del vehículo.
 - **Mis instalaciones**: avance (estado y notas) y fotos de sus trabajos; solo borra las fotos que subió.
-- **Filtros de instalaciones**: periodo (esta semana, este mes, mes anterior, este año o rango), técnico, tipo y
-  estado, con el total y el conteo por técnico (pulsar un técnico filtra por él). El técnico solo cuenta lo suyo.
+- **Filtros de instalaciones**: periodo (hoy, un día, esta semana, este mes, mes anterior, un mes concreto, este
+  año, todo o rango), cliente (`cliente_id`; opciones de `GET /api/instalaciones/clientes`), técnico, tipo y estado, con el total y el conteo por técnico (pulsar un técnico filtra por él). El técnico solo cuenta lo suyo.
 - **Cuentas de técnicos**: en Usuarios, "Técnicos sin cuenta" crea el acceso ya ligado a la ficha; al entrar,
   el técnico ve todas las instalaciones registradas a su nombre (incluidas las importadas).
 - **Aprobaciones** (admin): revisa cada trabajo, ve posibles duplicados (cliente con el mismo nombre, vehículo
-  con la misma placa, GPS ya instalado) y decide unirlos o crearlos; fija el costo del técnico y, si quiere,
-  el plan de cobro. Aprobar hace todo en una transacción; si el GPS está instalado en otro vehículo no se
+  con la misma placa, GPS ya instalado) y decide unirlos o crearlos y fija el costo del técnico. Aprobar hace todo en una transacción; si el GPS está instalado en otro vehículo no se
   aprueba y no se crea nada. Rechazar exige motivo, que ve el técnico.
 - **Costos técnicos** (admin): deuda por técnico, marcar trabajos como pagados con referencia (todo o nada) y
   desmarcar con motivo auditado.

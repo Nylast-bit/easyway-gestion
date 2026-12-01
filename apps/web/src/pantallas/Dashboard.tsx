@@ -3,8 +3,13 @@ import toast from 'react-hot-toast';
 import type { Resumen } from '@easyway/shared';
 import { mensajeError, solicitarApi } from '../lib/api';
 import { Users, Car, Satellite, Cpu } from 'lucide-react';
+import { useSesion } from '../lib/sesion';
+import InicioTecnico from './InicioTecnico';
 
-const Dashboard: React.FC = () => {
+// Inicio: el técnico ve su propio resumen; el admin, el del negocio.
+const Dashboard: React.FC = () => (useSesion()?.rol === 'tecnico' ? <InicioTecnico /> : <DashboardAdmin />);
+
+const DashboardAdmin: React.FC = () => {
   const [stats, setStats] = useState({
     clients: 0,
     vehicles: 0,

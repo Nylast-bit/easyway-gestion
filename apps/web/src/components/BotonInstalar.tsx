@@ -4,9 +4,10 @@ import { Download, MoreVertical, Share, SquarePlus } from 'lucide-react';
 import Drawer from './Drawer';
 import { instalarApp, useEstadoInstalacion } from '../lib/pwa';
 
-// "Descargar app": instala el portal como aplicación (PWA) en el teléfono del técnico.
+// "Descargar app": instala el portal como aplicación (PWA). Está en la cabecera de todas las pantallas y en el login.
 // Con el diálogo nativo disponible (Android/Chrome) lo abre; en iPhone y otros navegadores explica los pasos.
-const BotonInstalar: React.FC = () => {
+// variante "cabecera": compacto (en el teléfono solo el icono); "login": ancho completo.
+const BotonInstalar: React.FC<{ variante?: 'normal' | 'cabecera' | 'login' }> = ({ variante = 'normal' }) => {
   const estado = useEstadoInstalacion();
   const [ayuda, setAyuda] = useState(false);
   if (estado === 'instalada') return null;
@@ -19,7 +20,9 @@ const BotonInstalar: React.FC = () => {
 
   return (
     <>
-      <button type="button" className="btn-instalar" onClick={pulsar}><Download size={18} /> Descargar app</button>
+      <button type="button" className={`btn-instalar btn-instalar-${variante}`} onClick={pulsar} aria-label="Descargar app" title="Instalar Easyway GPS en este dispositivo">
+        <Download size={18} /> <span className="btn-instalar-texto">{variante === 'login' ? 'Descargar la app en tu teléfono' : 'Descargar app'}</span>
+      </button>
       <Drawer isOpen={ayuda} onClose={() => setAyuda(false)} title="Instalar la app">
         <div className="instalar-ayuda">
           <img src="/iconos/icono-192.png" alt="" width={64} height={64} />

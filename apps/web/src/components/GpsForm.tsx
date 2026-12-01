@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { estadosGps, type GpsFila, type SimcardFila } from '@easyway/shared';
 import SearchableSelect from './SearchableSelect';
+import CampoImei from './CampoImei';
 import { solicitarApi } from '../lib/api';
 
 export type DatosFormularioGps = { imei: string; modelo: string; estado: GpsFila['estado']; simcard_id: string | number; fecha_vencimiento: string };
@@ -41,7 +42,7 @@ const GpsForm: React.FC<GpsFormProps> = ({ onSubmit, initialValues }) => {
     <form onSubmit={handleSubmit}>
       <div className="form-group">
         <label className="form-label" htmlFor="gps-imei">IMEI (15 dígitos) *</label>
-        <input id="gps-imei" type="text" name="imei" className="form-input" value={formData.imei} onChange={handleChange} maxLength={20} inputMode="numeric" required />
+        <CampoImei id="gps-imei" name="imei" required value={formData.imei} onChange={imei => setFormData(prev => ({ ...prev, imei }))} />
       </div>
       <div className="form-group">
         <label className="form-label" htmlFor="gps-modelo">Modelo</label>

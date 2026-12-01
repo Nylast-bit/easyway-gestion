@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export const POR_PAGINA = 20;
 
@@ -17,9 +17,17 @@ export interface Paginado<T> {
  */
 export function usePaginado<T>(lista: T[], porPagina = POR_PAGINA): Paginado<T> {
   const [pagina, setPagina] = useState(1);
+  // Ajuste durante el render (no en un efecto): un efecto podía ejecutarse tarde y devolver a la página 1
+  // justo después de que el usuario pulsara "Siguiente".
+  const [cantidadAnterior, setCantidadAnterior] = useState(lista.length);
+  let pedida = pagina;
+  if (cantidadAnterior !== lista.length) {
+    setCantidadAnterior(lista.length);
+    setPagina(1);
+    pedida = 1;
+  }
   const paginas = Math.max(1, Math.ceil(lista.length / porPagina));
-  const actual = Math.min(pagina, paginas);
-  useEffect(() => { setPagina(1); }, [lista.length]);
+  const actual = Math.min(pedida, paginas);
   return {
     visibles: lista.slice((actual - 1) * porPagina, actual * porPagina),
     pagina: actual, paginas, cantidad: lista.length, porPagina,

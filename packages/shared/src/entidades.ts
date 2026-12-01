@@ -157,8 +157,12 @@ export const esquemaFiltroInstalaciones = z.object({
   tecnico: z.union([z.literal(''), z.literal('sin'), z.coerce.number().int().positive()]).optional().transform(v => (v === '' || v === undefined ? null : v)),
   tipo_servicio_id: z.union([z.literal(''), z.coerce.number().int().positive()]).optional().transform(v => (v === '' || v === undefined ? null : v)),
   estado: z.union([z.literal(''), z.enum(estadosInstalacion)]).optional().transform(v => v || null),
+  cliente_id: z.union([z.literal(''), z.coerce.number().int().positive()]).optional().transform(v => (v === '' || v === undefined ? null : v)),
 }).refine(f => !f.desde || !f.hasta || f.desde <= f.hasta, { message: 'La fecha inicial es posterior a la final', path: ['hasta'] });
 export type FiltroInstalaciones = z.output<typeof esquemaFiltroInstalaciones>;
+
+/** Cliente con instalaciones aprobadas (opciones del filtro por cliente, dentro del alcance de la cuenta). */
+export interface ClienteInstalaciones { id: number; nombre: string; total: number }
 
 export interface ResumenInstalaciones {
   total: number;

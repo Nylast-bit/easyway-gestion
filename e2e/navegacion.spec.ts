@@ -22,15 +22,18 @@ test('navega las siete rutas con datos de la API y recarga sin consultar producc
   expect(errores).toEqual([]);
 });
 
-test('un técnico entra a trabajo de campo y no accede a pantallas de administración', async ({ page, context }) => {
+test('un técnico entra a su inicio y no accede a pantallas de administración', async ({ page, context }) => {
   await prepararAislamiento(page);
   await iniciarSesionSimulada(context, page);
   await page.route('**/api/auth/sesion', route => route.fulfill({ json: { usuario: { ...usuarioPrueba, nombre: 'Pedro Técnico', rol: 'tecnico', tecnico_id: 2 } } }));
+  await page.route('**/api/campo/panel', route => route.fulfill({ json: { instalaciones: 12, pendientes_aprobacion: 0, gps_asignados: 11, pagado: 7200, pendiente_pago: 600, instalaciones_mes: 2 } }));
   await page.goto('/clients');
-  await expect(page).toHaveURL('/field');
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText('Instalaciones totales')).toBeVisible();
+  await expect(page.locator('.sidebar a')).toHaveCount(3);
+  await page.getByRole('link', { name: 'Registrar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Trabajo de campo' })).toBeVisible();
-  await expect(page.getByRole('link')).toHaveCount(2);
-  await page.getByRole('link', { name: 'Instalaciones' }).click();
+  await page.getByRole('link', { name: 'Instalaciones', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Mis instalaciones' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Agregar/ })).toHaveCount(0);
 });

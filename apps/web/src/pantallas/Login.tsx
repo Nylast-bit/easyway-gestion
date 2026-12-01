@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, EyeOff, Loader2, Lock, MailCheck, User } from 'lucide-r
 import { LONGITUD_CODIGO_OTP, esquemaLogin, type RespuestaLogin } from '@easyway/shared';
 import { ErrorApi, solicitarApi } from '../lib/api';
 import RecuperarAcceso from '../components/RecuperarAcceso';
+import BotonInstalar from '../components/BotonInstalar';
 
 type Desafio = { desafio: string; correo: string; reintentarEn: number };
 
@@ -125,6 +126,7 @@ const Login: React.FC = () => {
             </div>
           </form>
         )}
+        <div className="login-instalar"><BotonInstalar variante="login" /></div>
       </section>
     </main>
   );
