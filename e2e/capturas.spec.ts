@@ -23,18 +23,20 @@ const tecnicos = [
   { id: 3, nombre: 'Francisco Javier Hernández de la Cruz', telefono: null, correo: null, created_at: '2026-10-01T12:00:00Z' },
 ];
 const gps = [
-  { id: 11, imei: '863829070755440', modelo: 'Teltonika FMB920', estado: 'Instalado', created_at: '', simcard: { id: 5, numero: '8091802704' }, vehiculo: { id: 7, marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', placa: 'L123456' } },
-  { id: 12, imei: '863829070755441', modelo: null, estado: 'Disponible', created_at: '', simcard: null, vehiculo: null },
-  { id: 13, imei: '863829070755442', modelo: 'Concox GT06N', estado: 'Dañado', created_at: '', simcard: null, vehiculo: null },
+  { id: 11, imei: '863829070755440', modelo: 'Teltonika FMB920', estado: 'Instalado', created_at: '', fecha_vencimiento: '2027-10-18', simcard: { id: 5, numero: '8091802704' },
+    vehiculo: { id: 7, marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', placa: 'L123456', cliente_id: 1, cliente_nombre: clientes[0].nombre, cliente_telefono: clientes[0].telefono } },
+  { id: 12, imei: '863829070755441', modelo: null, estado: 'Disponible', created_at: '', fecha_vencimiento: null, simcard: null, vehiculo: null },
+  { id: 13, imei: '863829070755442', modelo: 'Concox GT06N', estado: 'Dañado', created_at: '', fecha_vencimiento: '2099-09-09', simcard: null, vehiculo: null },
 ];
+const enVehiculo7 = gps[0].vehiculo;
 const vehiculos = [
   { id: 7, cliente_id: 1, cliente_nombre: clientes[0].nombre, marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', año: 2022, placa: 'L123456', chasis: 'MR0FB8CD3N0123456', color: 'BLANCO PERLA', gps: { id: 11, imei: gps[0].imei, modelo: gps[0].modelo }, imagenes: 3, miniatura: null, created_at: '' },
   { id: 8, cliente_id: 2, cliente_nombre: clientes[1].nombre, marca: 'HONDA', modelo: 'CR-V', año: null, placa: null, chasis: null, color: null, gps: null, imagenes: 0, miniatura: null, created_at: '' },
 ];
 const simcards = [
-  { id: 5, numero: '8091802704', fecha_compra: '2026-01-15', fecha_vencimiento: '2027-01-15', estado: 'Asignada', created_at: '', gps: { id: 11, imei: gps[0].imei } },
-  { id: 6, numero: '8295550000', fecha_compra: null, fecha_vencimiento: null, estado: 'Disponible', created_at: '', gps: null },
-  { id: 9, numero: '8495551111', fecha_compra: '2025-01-01', fecha_vencimiento: '2026-01-01', estado: 'Vencida', created_at: '', gps: null },
+  { id: 5, numero: '8091802704', fecha_compra: '2026-01-15', fecha_vencimiento: '2027-01-15', estado: 'Asignada', created_at: '', gps: { id: 11, imei: gps[0].imei }, vehiculo: enVehiculo7 },
+  { id: 6, numero: '8295550000', fecha_compra: null, fecha_vencimiento: null, estado: 'Disponible', created_at: '', gps: null, vehiculo: null },
+  { id: 9, numero: '8495551111', fecha_compra: '2025-01-01', fecha_vencimiento: '2026-01-01', estado: 'Vencida', created_at: '', gps: null, vehiculo: null },
 ];
 const instalaciones = [
   {
@@ -170,9 +172,33 @@ async function simularApi(page: Page) {
     '/api/gps': gps, '/api/gps?estado=Disponible': gps.filter(g => g.estado === 'Disponible'),
     '/api/simcards': simcards, '/api/simcards?estado=Disponible': simcards.filter(s => s.estado === 'Disponible'),
     '/api/simcards/5/historial': [
-      { fecha_inicio: '2026-03-01T12:00:00Z', fecha_fin: null, gps: { id: 11, imei: gps[0].imei, modelo: gps[0].modelo } },
-      { fecha_inicio: '2026-01-15T12:00:00Z', fecha_fin: '2026-03-01T11:00:00Z', gps: { id: 13, imei: gps[2].imei, modelo: gps[2].modelo } },
+      { fecha_inicio: '2026-03-01T12:00:00Z', fecha_fin: null, gps: { id: 11, imei: gps[0].imei, modelo: gps[0].modelo },
+        vehiculos: [{ fecha_inicio: '2026-03-02T12:00:00Z', fecha_fin: null, vehiculo: enVehiculo7 }] },
+      { fecha_inicio: '2026-01-15T12:00:00Z', fecha_fin: '2026-03-01T11:00:00Z', gps: { id: 13, imei: gps[2].imei, modelo: gps[2].modelo },
+        vehiculos: [{ fecha_inicio: '2026-01-16T12:00:00Z', fecha_fin: '2026-02-28T12:00:00Z',
+          vehiculo: { id: 8, marca: 'HONDA', modelo: 'CR-V', placa: null, cliente_id: 2, cliente_nombre: clientes[1].nombre, cliente_telefono: null } }] },
     ],
+    '/api/aprobaciones/pendientes': { total: 12 },
+    '/api/clientes/1/ficha': {
+      cliente: { ...clientes[0], tipo: 'Empresa', documento: '1-01-12345-6', notas: 'Paga por transferencia los primeros cinco días de cada mes; llamar antes a la encargada de flota.' },
+      vehiculos: [
+        { id: 7, marca: 'TOYOTA', modelo: 'HILUX DOBLE CABINA', año: 2022, placa: 'L123456', color: 'BLANCO PERLA', tipo: 'Carro', imagenes: 3,
+          gps: { id: 11, imei: gps[0].imei, modelo: gps[0].modelo, estado: 'Instalado', fecha_vencimiento: '2026-01-10' },
+          simcard: { id: 5, numero: '89010260000000000005', estado: 'Asignada', fecha_vencimiento: '2099-09-09' },
+          ultimo_trabajo: { fecha: '2026-10-18T16:30:00Z', tipo: 'Reinstalación con cambio de vehículo', tecnico_nombre: tecnicos[0].nombre } },
+        { id: 9, marca: 'MERCEDES-BENZ', modelo: 'SPRINTER 516 CDI CARGA EXTENDIDA', año: 2019, placa: 'EL098765', color: 'GRIS GRAFITO METALIZADO', tipo: 'Camión', imagenes: 0,
+          gps: null, simcard: null, ultimo_trabajo: null },
+      ],
+    },
+    '/api/gps/11/historial': {
+      vehiculos: [
+        { fecha_inicio: '2026-03-02T12:00:00Z', fecha_fin: null, vehiculo: enVehiculo7 },
+        { fecha_inicio: '2025-06-01T12:00:00Z', fecha_fin: '2026-02-28T12:00:00Z',
+          vehiculo: { id: 8, marca: 'HONDA', modelo: 'CR-V', placa: null, cliente_id: 2, cliente_nombre: clientes[1].nombre, cliente_telefono: null } },
+      ],
+      simcards: [{ fecha_inicio: '2026-03-01T12:00:00Z', fecha_fin: null, simcard: { id: 5, numero: '8091802704' } }],
+      instalaciones: [{ id: 1, fecha: '2026-03-02T12:00:00Z', tipo: 'Reinstalación con cambio de vehículo', estado: 'Completado', tecnico_nombre: tecnicos[0].nombre, cliente_nombre: clientes[0].nombre }],
+    },
     '/api/instalaciones': instalaciones,
     '/api/instalaciones/resumen': { total: 519, por_tipo: [{ tipo_servicio_id: 1, nombre: 'Instalación', total: 399 }, { tipo_servicio_id: 2, nombre: 'Venta', total: 66 }, { tipo_servicio_id: 3, nombre: 'Mantenimiento', total: 20 }],
       por_tecnico: [{ tecnico_id: 1, nombre: tecnicos[0].nombre, total: 275 }, { tecnico_id: 5, nombre: 'Francis', total: 66 }, { tecnico_id: null, nombre: 'Sin técnico', total: 63 }, { tecnico_id: 2, nombre: 'Gabo Chamo', total: 22 }] },
@@ -233,7 +259,7 @@ for (const tamano of TAMANOS) {
 
     test(`pantallas en ${tamano.nombre} (${tamano.width}x${tamano.height})`, async ({ page, context }) => {
       // Recorre todas las pantallas, paneles y modales: necesita más que los 30 s por defecto.
-      test.setTimeout(120_000);
+      test.setTimeout(180_000);
       const carpeta = `capturas/${tamano.nombre}`;
       mkdirSync(carpeta, { recursive: true });
       const errores: string[] = [];
@@ -326,14 +352,23 @@ for (const tamano of TAMANOS) {
         await capturar(nombre);
       }
 
-      // Menú lateral del admin (14 iconos): cabe sin desplazarse y el tooltip sale junto al icono.
+      // Menú lateral del admin contraído (iconos y separadores de sección): cabe sin desplazarse y el tooltip sale junto al icono.
       const menu = page.locator('.sidebar');
+      const alternar = page.getByRole('button', { name: /(Ampliar|Contraer) menú/ });
+      if (await alternar.getAttribute('aria-expanded') === 'true') await alternar.click();
+      await expect(page.getByRole('button', { name: 'Ampliar menú' })).toBeVisible();
       expect(await menu.evaluate(el => el.scrollHeight - el.clientHeight), `menú lateral con scroll en ${tamano.nombre}`).toBeLessThanOrEqual(0);
       const ultimo = page.getByRole('link', { name: 'Usuarios' });
       await ultimo.hover();
       const [icono, globo] = await Promise.all([ultimo.boundingBox(), ultimo.locator('.tooltip').boundingBox()]);
       expect(Math.abs(icono!.y + icono!.height / 2 - (globo!.y + globo!.height / 2))).toBeLessThanOrEqual(2);
       await capturar('03b-menu-tooltip');
+      // Ampliado: nombres y secciones (en el teléfono se abre encima del contenido).
+      await page.getByRole('button', { name: 'Ampliar menú' }).click();
+      await expect(page.getByText('Vencimientos y pagos')).toBeVisible();
+      if (tamano.nombre !== 'movil') expect(await menu.evaluate(el => el.scrollHeight - el.clientHeight), `menú ampliado con scroll en ${tamano.nombre}`).toBeLessThanOrEqual(0);
+      await capturar('03c-menu-ampliado');
+      await page.getByRole('button', { name: 'Contraer menú' }).click();
 
       // Paneles y modales.
       await page.goto('/vehicles');
@@ -369,12 +404,32 @@ for (const tamano of TAMANOS) {
       await page.goto('/simcards');
       await page.getByRole('button', { name: 'Ver historial' }).first().click();
       await expect(page.getByText('Historial de 8091802704')).toBeVisible();
+      await expect(page.getByText('Lo tiene ahora')).toBeVisible();
       await capturar('12-historial-simcard');
+
+      // Filtros de Simcards: vencen en un mes concreto, con el contador.
+      await page.goto('/simcards');
+      await page.getByRole('combobox', { name: /^Vencimiento/ }).selectOption('mes');
+      await page.getByLabel('Mes de vencimiento').fill('2027-01');
+      await expect(page.getByText('1 de 3 simcards')).toBeVisible();
+      await capturar('08b-filtros-simcards');
+
+      await page.goto('/gps');
+      await page.getByRole('button', { name: 'Ver historial' }).first().click();
+      await expect(page.getByText('Historial del GPS 863829070755440')).toBeVisible();
+      await expect(page.getByText(/Reinstalación con cambio de vehículo/)).toBeVisible();
+      await capturar('07b-historial-gps');
 
       await page.goto('/users');
       await page.getByRole('button', { name: /Agregar/ }).click();
       await expect(page.getByText('Nueva cuenta')).toBeVisible();
       await capturar('15-formulario-usuario');
+
+      // Ficha del cliente: se abre por enlace (desde GPS, Simcards o Vehículos).
+      await page.goto('/clients?cliente=1');
+      await expect(page.getByRole('dialog', { name: `Ficha de ${clientes[0].nombre}` })).toBeVisible();
+      await expect(page.getByText('Resumen del cliente', { exact: false }).or(page.getByLabel('Resumen del cliente'))).toBeVisible();
+      await capturar('04b-ficha-cliente');
 
       await page.goto('/import');
       await page.getByRole('button', { name: /copia revisada/ }).click();

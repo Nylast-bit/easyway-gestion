@@ -166,13 +166,43 @@ test('GPS y simcards: asignación, historial, estados y retirada del vehículo a
   expect(historial).toHaveLength(1);
   expect(historial[0].fecha_fin).not.toBeNull();
 
-  const cliente = await crear('/clientes', { nombre: 'Rosa' });
-  const vehiculo = await crear('/vehiculos', { cliente_id: cliente.id, gps_id: equipo.id });
-  expect((await api(`/gps/${equipo.id}`)).datos.vehiculo.id).toBe(vehiculo.id);
+  const cliente = await crear('/clientes', { nombre: 'Rosa', telefono: '8095550101' });
+  const vehiculo = await crear('/vehiculos', { cliente_id: cliente.id, gps_id: equipo.id, placa: 'A123456' });
+  // GPS y SIM dicen en qué vehículo están y de qué cliente.
+  expect((await api(`/gps/${equipo.id}`)).datos.vehiculo).toMatchObject({ id: vehiculo.id, placa: 'A123456', cliente_id: cliente.id, cliente_nombre: 'Rosa' });
+  expect((await api(`/simcards/${s2.id}`)).datos.vehiculo).toMatchObject({ id: vehiculo.id, cliente_nombre: 'Rosa' });
+  expect((await api(`/simcards/${s1.id}`)).datos.vehiculo).toBeNull();
   const danado = await actualizar(`/gps/${equipo.id}`, { imei, estado: 'Dañado' });
   expect(danado.datos).toMatchObject({ estado: 'Dañado', vehiculo: null, simcard: { id: s2.id } });
   expect(await activasDeVehiculo(vehiculo.id)).toHaveLength(0);
   expect(await conexion.bd.select().from(simcardAsignaciones).where(isNull(simcardAsignaciones.fecha_fin))).toHaveLength(1);
+
+  // Historiales: el GPS recuerda el vehículo y el cliente aunque ya se retiró; la SIM, el vehículo de su GPS en su periodo.
+  const historialGps = (await api(`/gps/${equipo.id}/historial`)).datos;
+  expect(historialGps.vehiculos).toEqual([expect.objectContaining({ fecha_fin: expect.any(String), vehiculo: expect.objectContaining({ id: vehiculo.id, cliente_nombre: 'Rosa' }) })]);
+  expect(historialGps.simcards.map((x: { simcard: { id: number } }) => x.simcard.id)).toEqual([s2.id, s1.id]);
+  const historialS2 = (await api(`/simcards/${s2.id}/historial`)).datos;
+  expect(historialS2[0].vehiculos).toEqual([expect.objectContaining({ vehiculo: expect.objectContaining({ id: vehiculo.id }) })]);
+  // s1 dejó el GPS antes de que llegara al vehículo: no se le atribuye.
+  expect((await api(`/simcards/${s1.id}/historial`)).datos[0].vehiculos).toEqual([]);
+  expect((await api('/gps/999999/historial')).estado).toBe(404);
+});
+
+test('ficha del cliente: vehículos con su GPS, SIM y último trabajo', async () => {
+  const cliente = await crear('/clientes', { nombre: 'Flota Norte', telefono: '8095550199', tipo: 'Empresa' });
+  const sim = await crear('/simcards', { numero: '8093334444', fecha_vencimiento: '2027-02-01' });
+  const equipo = await crear('/gps', { imei: nuevoImei(), simcard_id: sim.id });
+  const conGps = await crear('/vehiculos', { cliente_id: cliente.id, gps_id: equipo.id, placa: 'B000001' });
+  const sinGps = await crear('/vehiculos', { cliente_id: cliente.id, placa: 'B000002' });
+  const ficha = (await api(`/clientes/${cliente.id}/ficha`)).datos;
+  expect(ficha.cliente).toMatchObject({ id: cliente.id, nombre: 'Flota Norte', tipo: 'Empresa' });
+  expect(ficha.vehiculos).toHaveLength(2);
+  expect(ficha.vehiculos.find((v: { id: number }) => v.id === conGps.id)).toMatchObject({
+    placa: 'B000001', imagenes: 0, ultimo_trabajo: null,
+    gps: { id: equipo.id, estado: 'Instalado' }, simcard: { id: sim.id, numero: '8093334444', fecha_vencimiento: '2027-02-01' },
+  });
+  expect(ficha.vehiculos.find((v: { id: number }) => v.id === sinGps.id)).toMatchObject({ gps: null, simcard: null });
+  expect((await api('/clientes/999999/ficha')).estado).toBe(404);
 });
 
 test('instalaciones, resumen y búsqueda global', async () => {

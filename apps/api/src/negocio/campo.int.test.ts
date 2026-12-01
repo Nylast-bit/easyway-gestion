@@ -75,6 +75,8 @@ test('flujo completo: registro en campo, aprobación con unión de duplicados, i
   expect([await contar('gps'), await contar('simcards'), await contar('vehiculos')]).toEqual([0, 0, 0]);
   expect((await api('/instalaciones', { quien: 'tec.a' })).datos).toEqual([]);
 
+  expect((await api('/aprobaciones/pendientes')).datos).toEqual({ total: 1 });
+  expect((await api('/aprobaciones/pendientes', { quien: 'tec.a' })).estado).toBe(403);
   const cola = (await api('/aprobaciones')).datos;
   expect(cola).toHaveLength(1);
   expect(cola[0].coincidencias.clientes).toEqual([{ id: existente.id, nombre: 'FLOTA DEL ESTE' }]);
@@ -82,6 +84,7 @@ test('flujo completo: registro en campo, aprobación con unión de duplicados, i
 
   const aprobado = await api(`/aprobaciones/${registro.datos.id}/aprobar`, { cuerpo: { costo_tecnico: 1200, cliente_id: existente.id, plan_id: planAnual } });
   expect(aprobado.estado).toBe(200);
+  expect((await api('/aprobaciones/pendientes')).datos).toEqual({ total: 0 });
   expect(aprobado.datos).toMatchObject({ aprobacion: 'Aprobada', cliente_nombre: 'FLOTA DEL ESTE', costo_tecnico: 1200 });
   expect(await contar('clientes')).toBe(1);
   const [equipo] = await base!.cliente`SELECT g.estado, g.fecha_vencimiento::text AS vence, s.estado AS sim FROM gps g

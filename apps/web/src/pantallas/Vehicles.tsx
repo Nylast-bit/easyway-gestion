@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import type { VehiculoFila } from '@easyway/shared';
-import { Plus, Pencil, Trash2, Car, X, MapPin } from 'lucide-react';
+import { Plus, Pencil, Trash2, Car, Camera, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
+import Link from 'next/link';
 import Drawer from '../components/Drawer';
+import { rutaCliente } from '../lib/vehiculoEquipo';
 import VehicleForm, { type DatosFormularioVehiculo } from '../components/VehicleForm';
 import PanelUbicacion from '../components/PanelUbicacion';
 import EstadoGps from '../components/EstadoGps';
@@ -17,7 +19,8 @@ const Vehicles: React.FC = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<VehiculoFila | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  // Vehículo pedido por enlace (?vehiculo=ID desde GPS o Simcards): se muestra solo él y se abre.
+  const [soloId, setSoloId] = useState<number | null>(null);
   const [ubicacionDe, setUbicacionDe] = useState<VehiculoFila | null>(null);
   const estados = useEstadosGps();
 
@@ -26,7 +29,24 @@ const Vehicles: React.FC = () => {
     catch (error) { toast.error(mensajeError(error, 'Error al cargar vehículos')); }
   };
 
-  useEffect(() => { fetchVehicles(); }, []);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('vehiculo'));
+    if (Number.isInteger(id) && id > 0) setSoloId(id);
+    fetchVehicles();
+  }, []);
+
+  // Al llegar la lista, el vehículo del enlace se abre una sola vez.
+  const abiertoPorEnlace = React.useRef(false);
+  useEffect(() => {
+    if (soloId === null || abiertoPorEnlace.current) return;
+    const v = vehicles.find(x => x.id === soloId);
+    if (v) { abiertoPorEnlace.current = true; setUbicacionDe(v); }
+  }, [soloId, vehicles]);
+
+  const verTodos = () => {
+    setSoloId(null);
+    window.history.replaceState(null, '', '/vehicles');
+  };
 
   const handleOpenAdd = () => { setEditingVehicle(null); setIsDrawerOpen(true); };
   const handleOpenEdit = (v: VehiculoFila) => { setEditingVehicle(v); setIsDrawerOpen(true); };
@@ -59,7 +79,7 @@ const Vehicles: React.FC = () => {
 
   // Búsqueda por dueño, placa, marca/modelo, chasis o IMEI: en un robo hay que encontrar el vehículo rápido.
   const termino = searchTerm.trim().toLowerCase();
-  const filteredVehicles = vehicles.filter(v =>
+  const filteredVehicles = vehicles.filter(v => (soloId === null || v.id === soloId) &&
     [v.cliente_nombre, v.placa, v.marca, v.modelo, v.chasis, v.gps?.imei].some(campo => (campo || '').toLowerCase().includes(termino))
   );
 
@@ -82,6 +102,11 @@ const Vehicles: React.FC = () => {
         onChange={(e) => setSearchTerm(e.target.value)}
       />
 
+      {soloId !== null && (
+        <p className="aviso-campo aviso-filtro">Mostrando solo el vehículo del enlace.{' '}
+          <button type="button" className="login-enlace" onClick={verTodos}>Ver todos los vehículos</button></p>
+      )}
+
       <div>
         {filteredVehicles.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: '#6b7280' }}>
@@ -92,33 +117,24 @@ const Vehicles: React.FC = () => {
           pagina.visibles.map(v => (
             <div key={v.id} className="vehicle-card">
               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                {v.miniatura ? (
-                  <button type="button" onClick={() => setLightboxImage(v.miniatura)} aria-label="Ver foto del vehículo"
-                    style={{ border: 'none', padding: 0, background: 'none', cursor: 'pointer', flexShrink: 0 }}>
-                    <img src={v.miniatura} alt={`${v.marca || 'Vehículo'} ${v.placa || ''}`.trim()}
-                      style={{ width: '64px', height: '64px', borderRadius: '8px', objectFit: 'cover', display: 'block' }} />
-                  </button>
-                ) : (
-                  <div style={{
-                    width: '64px', height: '64px', borderRadius: '8px', background: 'var(--sidebar-hover)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-                  }}>
-                    <Car size={24} color="var(--sidebar-active)" />
-                  </div>
-                )}
+                {/* La lista no descarga fotos: se ven al entrar al vehículo (Ubicación y fotos). */}
+                <button type="button" className="vehiculo-icono" onClick={() => setUbicacionDe(v)}
+                  aria-label={v.imagenes ? `Ver ${v.imagenes} foto(s) y ubicación` : 'Ver ubicación'}>
+                  <Car size={24} />
+                  {v.imagenes > 0 && <span className="vehiculo-icono-fotos"><Camera size={11} /> {v.imagenes}</span>}
+                </button>
 
                 <div style={{ flex: 1 }}>
                   <div className="vehicle-header">
                     <span className="vehicle-title">{v.marca} {v.modelo}</span>
                     {v.año && <span className="vehicle-year">{v.año}</span>}
                   </div>
-                  <div className="vehicle-owner">Dueño: {v.cliente_nombre}</div>
+                  <div className="vehicle-owner">Dueño: <Link href={rutaCliente(v.cliente_id)} className="enlace-discreto">{v.cliente_nombre}</Link></div>
                   <div className="vehicle-tags">
                     {v.placa && <span className="vehicle-tag">Placa: {v.placa}</span>}
                     <span className="vehicle-tag">Color: {v.color || 'N/A'}</span>
                     {v.gps && <span className="vehicle-tag">GPS: {v.gps.imei}</span>}
                     <EstadoGps imei={v.gps?.imei} estados={estados} />
-                    {v.imagenes > 0 && <span className="vehicle-tag">📷 {v.imagenes} foto(s)</span>}
                   </div>
                 </div>
               </div>
@@ -157,17 +173,6 @@ const Vehicles: React.FC = () => {
         {ubicacionDe && <PanelUbicacion key={ubicacionDe.id} vehiculo={ubicacionDe} />}
       </Drawer>
 
-      {/* Visor de imagen: la URL es temporal y firmada por la API */}
-      {lightboxImage && (
-        <div className="modal-overlay" onClick={() => setLightboxImage(null)} style={{ padding: '1rem' }}>
-          <img src={lightboxImage} alt="Vista completa" className="image-lightbox" onClick={e => e.stopPropagation()} />
-          <button className="btn-icon danger" aria-label="Cerrar vista"
-            style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '0.5rem', borderRadius: '50%' }}
-            onClick={() => setLightboxImage(null)}>
-            <X size={24} />
-          </button>
-        </div>
-      )}
     </div>
   );
 };

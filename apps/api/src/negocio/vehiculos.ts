@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { esquemaVehiculo, type VehiculoFila } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
 import { clientes, gps, gpsAsignaciones, vehiculoImagenes, vehiculos } from '../db/esquema';
@@ -17,26 +17,33 @@ export function crearRutasVehiculos(bd: BaseDatos, reloj: () => Date, almacen: A
       .innerJoin(clientes, eq(clientes.id, vehiculos.cliente_id)).where(condicion).orderBy(desc(vehiculos.created_at));
     if (!filas.length) return [];
     const ids = filas.map(f => f.vehiculo.id);
-    const [activos, fotos] = await Promise.all([
+    const [activos, conteos] = await Promise.all([
       bd.select({ vehiculo_id: gpsAsignaciones.vehiculo_id, id: gps.id, imei: gps.imei, modelo: gps.modelo })
         .from(gpsAsignaciones).innerJoin(gps, eq(gps.id, gpsAsignaciones.gps_id))
         .where(and(inArray(gpsAsignaciones.vehiculo_id, ids), isNull(gpsAsignaciones.fecha_fin))),
-      bd.select({ vehiculo_id: vehiculoImagenes.vehiculo_id, storage_path: vehiculoImagenes.storage_path }).from(vehiculoImagenes)
-        .where(inArray(vehiculoImagenes.vehiculo_id, ids)).orderBy(asc(vehiculoImagenes.id)),
+      bd.select({ vehiculo_id: vehiculoImagenes.vehiculo_id, total: sql<number>`count(*)`.mapWith(Number) }).from(vehiculoImagenes)
+        .where(inArray(vehiculoImagenes.vehiculo_id, ids)).groupBy(vehiculoImagenes.vehiculo_id),
     ]);
-    // Miniatura: primera foto de cada vehículo, firmada en un solo lote.
-    const primeras = new Map<number, string>();
-    for (const foto of fotos) if (foto.vehiculo_id !== null && !primeras.has(foto.vehiculo_id)) primeras.set(foto.vehiculo_id, foto.storage_path);
-    const urls = await almacen.urlsTemporales([...primeras.values()], SEGUNDOS_URL_TEMPORAL)
-      .catch(error => { console.error('No se pudieron firmar miniaturas:', (error as Error).message); return new Map<string, string>(); });
+    // La miniatura (URL firmada) solo se genera al pedir un vehículo concreto: la lista no descarga fotos.
+    let miniatura: string | null = null;
+    if (filtro?.id) {
+      const [primera] = await bd.select({ storage_path: vehiculoImagenes.storage_path }).from(vehiculoImagenes)
+        .where(eq(vehiculoImagenes.vehiculo_id, filtro.id)).orderBy(asc(vehiculoImagenes.id)).limit(1);
+      if (primera) {
+        const urls = await almacen.urlsTemporales([primera.storage_path], SEGUNDOS_URL_TEMPORAL)
+          .catch(error => { console.error('No se pudo firmar la miniatura:', (error as Error).message); return new Map<string, string>(); });
+        miniatura = urls.get(primera.storage_path) ?? null;
+      }
+    }
+    const totalFotos = new Map(conteos.map(c => [c.vehiculo_id, c.total]));
+    const gpsActivos = new Map(activos.map(a => [a.vehiculo_id, a]));
     return filas.map(({ vehiculo, cliente_nombre }) => {
-      const activo = activos.find(a => a.vehiculo_id === vehiculo.id);
-      const primera = primeras.get(vehiculo.id);
+      const activo = gpsActivos.get(vehiculo.id);
       return {
         ...vehiculo, cliente_nombre, created_at: vehiculo.created_at.toISOString(),
         gps: activo ? { id: activo.id, imei: activo.imei, modelo: activo.modelo } : null,
-        imagenes: fotos.filter(f => f.vehiculo_id === vehiculo.id).length,
-        miniatura: primera ? urls.get(primera) ?? null : null,
+        imagenes: totalFotos.get(vehiculo.id) ?? 0,
+        miniatura,
       };
     });
   }

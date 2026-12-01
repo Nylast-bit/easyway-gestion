@@ -11,6 +11,7 @@ import { ErrorHttp } from './http/validacion';
 import { traducirErrorBd } from './http/erroresBd';
 import { clientes, tecnicos } from './db/esquema';
 import { crearRutasPersonas } from './negocio/personas';
+import { crearRutasFichaCliente } from './negocio/fichaCliente';
 import { crearRutasVehiculos } from './negocio/vehiculos';
 import { crearRutasGps } from './negocio/gps';
 import { crearRutasSimcards } from './negocio/simcards';
@@ -63,6 +64,7 @@ export function crearApp({ bd, enviador, almacen, produccion, plataformaGps = nu
   app.route('/auth', crearRutasAutenticacion(autenticacion, produccion));
   app.route('/usuarios', crearRutasUsuarios(bd));
   app.route('/', crearRutasConsultas(bd));
+  app.route('/clientes', crearRutasFichaCliente(bd));
   app.route('/clientes', crearRutasPersonas(bd, clientes, 'Cliente'));
   app.route('/tecnicos', crearRutasPersonas(bd, tecnicos, 'Técnico'));
   app.route('/vehiculos', crearRutasVehiculos(bd, reloj, almacen));

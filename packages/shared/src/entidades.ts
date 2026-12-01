@@ -107,18 +107,52 @@ export interface VehiculoFila {
   imagenes: number; miniatura: string | null; created_at: string;
 }
 
+/** Vehículo donde está (o estuvo) un equipo, con su dueño: para saber quién lo tiene y abrir el vehículo. */
+export interface VehiculoDeEquipo {
+  id: number; marca: string | null; modelo: string | null; placa: string | null;
+  cliente_id: number; cliente_nombre: string; cliente_telefono: string | null;
+}
+
 export interface GpsFila {
   id: number; imei: string; modelo: string | null; estado: EstadoGps; created_at: string; fecha_vencimiento: string | null;
   simcard: { id: number; numero: string } | null;
-  vehiculo: { id: number; marca: string | null; modelo: string | null; placa: string | null } | null;
+  vehiculo: VehiculoDeEquipo | null;
 }
 
 export interface SimcardFila {
   id: number; numero: string; fecha_compra: string | null; fecha_vencimiento: string | null;
   estado: EstadoSimcard; created_at: string; gps: { id: number; imei: string } | null;
+  /** Vehículo donde está instalado el GPS de esta SIM (si lo hay). */
+  vehiculo: VehiculoDeEquipo | null;
 }
 
-export interface AsignacionHistorial { fecha_inicio: string; fecha_fin: string | null; gps: { id: number; imei: string; modelo: string | null } }
+/** Ficha del cliente: sus datos y, por vehículo, el GPS y la SIM que tiene ahora. */
+export interface FichaCliente {
+  cliente: Cliente;
+  vehiculos: {
+    id: number; marca: string | null; modelo: string | null; año: number | null; placa: string | null; color: string | null;
+    tipo: string; imagenes: number;
+    gps: { id: number; imei: string; modelo: string | null; estado: EstadoGps; fecha_vencimiento: string | null } | null;
+    simcard: { id: number; numero: string; estado: EstadoSimcard; fecha_vencimiento: string | null } | null;
+    ultimo_trabajo: { fecha: string | null; tipo: string; tecnico_nombre: string | null } | null;
+  }[];
+}
+
+/** Periodo en que un GPS estuvo en un vehículo. */
+export interface PeriodoVehiculo { fecha_inicio: string; fecha_fin: string | null; vehiculo: VehiculoDeEquipo }
+
+/** Historial de una SIM: cada GPS en que estuvo y, dentro de ese periodo, los vehículos y clientes de ese GPS. */
+export interface AsignacionHistorial {
+  fecha_inicio: string; fecha_fin: string | null; gps: { id: number; imei: string; modelo: string | null };
+  vehiculos: PeriodoVehiculo[];
+}
+
+/** Historial de un GPS: vehículos (con cliente), SIM que tuvo y trabajos registrados con él. */
+export interface HistorialGps {
+  vehiculos: PeriodoVehiculo[];
+  simcards: { fecha_inicio: string; fecha_fin: string | null; simcard: { id: number; numero: string } }[];
+  instalaciones: { id: number; fecha: string | null; tipo: string; estado: EstadoInstalacion; tecnico_nombre: string | null; cliente_nombre: string | null }[];
+}
 
 export interface InstalacionFila {
   id: number; vehiculo_id: number; gps_id: number; simcard_id: number | null; tecnico_id: number | null;

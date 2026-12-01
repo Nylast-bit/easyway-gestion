@@ -10,3 +10,6 @@ export const useSesion = () => useContext(ContextoSesion);
 
 // Rutas visibles para un técnico (inicio con su resumen, sus instalaciones y registrar trabajo); el resto es de administración.
 export const RUTAS_TECNICO = ['/', '/installations', '/field'];
+
+// Aprobaciones lo emite al aprobar o rechazar un trabajo: el menú actualiza el contador de pendientes.
+export const EVENTO_APROBACIONES = 'easyway:aprobaciones';

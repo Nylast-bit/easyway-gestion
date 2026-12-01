@@ -95,6 +95,29 @@ Sin credenciales la app funciona igual; esas acciones responden "WhatsGPS no est
 - Fotos: `GET /api/fotos?vehiculo_id=`, `POST /api/fotos` (multipart `vehiculo_id` + `archivo`;
   JPG/PNG/WebP, máx. 8 MB, 5 por vehículo) y `DELETE /api/fotos/:id`.
 
+## Menú
+
+Menú lateral por secciones: **Negocio** (Clientes, Vehículos, GPS, Simcards), **Técnicos** (Técnicos, Instalaciones,
+Aprobaciones), **Vencimientos y pagos** (Vencimientos, Pagos a técnicos) y **Sistema** (Usuarios, Importar Excel).
+Aprobaciones muestra en amarillo cuántos trabajos esperan aprobación.
+El botón de arriba lo amplía (con nombres) o lo contrae (solo iconos); la preferencia se recuerda en el navegador.
+
+## Ficha del cliente
+
+En Clientes, el nombre o el icono de ficha abre todo lo del cliente: contacto, cuántos vehículos, GPS y SIM tiene,
+cuántos están vencidos o vencen este mes y, por vehículo, su GPS y SIM (con vencimiento y estado en WhatsGPS) y su
+último trabajo. El cliente que aparece en GPS, Simcards y Vehículos es un enlace a su ficha.
+
+## GPS y Simcards
+
+- Filtros: búsqueda (número/IMEI, placa o cliente), estado, vencimiento (vencidos, este mes, próximo mes, un mes
+  concreto, 30 días, sin fecha), WhatsGPS (en la cuenta, en línea, sin señal, fuera, sin GPS) y si está en un vehículo.
+  El contador dice cuántos se ven («12 de 349 simcards») y los atajos *Vencidos / Vencen este mes / Próximo mes*
+  sirven para saber cuántas renovar.
+- Cada equipo instalado muestra el vehículo (enlace que lo abre) y el cliente con su teléfono.
+- *Ver historial*: en la SIM, cada GPS en que estuvo y los vehículos y clientes de ese tiempo; en el GPS, los
+  vehículos y clientes que lo tuvieron, sus SIM y los trabajos registrados.
+
 ## Vencimientos
 
 - **Cobros a clientes**: retirados de la app (diciembre 2026). La app solo paga a los técnicos y controla

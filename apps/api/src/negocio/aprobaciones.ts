@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import {
   claveTexto, esquemaAprobacion, esquemaDesmarcarCosto, esquemaPagoCostos, esquemaRechazo, fechaEnRD,
   type CostoTecnicoFila, type PropuestaCampo,
@@ -29,6 +29,11 @@ function efectoDe(tipo: string): Efecto {
 export function crearRutasAprobaciones(bd: BaseDatos, reloj: () => Date, plataforma: PlataformaGps | null = null) {
   return new Hono<Entorno>()
     .get('/', async c => c.json(await listarTrabajos(bd, [eq(instalaciones.aprobacion, 'Pendiente')], true)))
+    // Solo el número de trabajos por aprobar: lo consulta el menú cada minuto (barato, sin coincidencias).
+    .get('/pendientes', async c => {
+      const [fila] = await bd.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(instalaciones).where(eq(instalaciones.aprobacion, 'Pendiente'));
+      return c.json({ total: fila?.total ?? 0 });
+    })
     // Semáforo de WhatsGPS para decidir: ¿existe el IMEI, reporta y estaba donde el técnico registró el trabajo?
     .get('/:id/comprobar', async c => {
       const id = leerId(c);

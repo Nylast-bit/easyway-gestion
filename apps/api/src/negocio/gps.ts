@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { esquemaGps, estadosGps, type EstadoGps, type GpsFila } from '@easyway/shared';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { esquemaGps, estadosGps, type EstadoGps, type GpsFila, type HistorialGps } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
-import { gps, gpsAsignaciones, simcardAsignaciones, simcards, vehiculos } from '../db/esquema';
+import { clientes, gps, instalaciones, simcardAsignaciones, simcards, tecnicos, tiposServicio, vehiculos } from '../db/esquema';
 import type { Entorno } from '../auth/middleware';
 import { leerId } from '../http/erroresBd';
 import { ErrorHttp, leerJson } from '../http/validacion';
 import { asignarSimcardAGps, cerrarAsignacionVehiculoDeGps } from './asignaciones';
+import { periodosEnVehiculos, vehiculosActuales } from './equipos';
 
 export function crearRutasGps(bd: BaseDatos, reloj: () => Date) {
   async function listar(filtro?: { id?: number; estado?: EstadoGps }): Promise<GpsFila[]> {
@@ -18,17 +19,15 @@ export function crearRutasGps(bd: BaseDatos, reloj: () => Date) {
       bd.select({ gps_id: simcardAsignaciones.gps_id, id: simcards.id, numero: simcards.numero }).from(simcardAsignaciones)
         .innerJoin(simcards, eq(simcards.id, simcardAsignaciones.simcard_id))
         .where(and(inArray(simcardAsignaciones.gps_id, ids), isNull(simcardAsignaciones.fecha_fin))),
-      bd.select({ gps_id: gpsAsignaciones.gps_id, id: vehiculos.id, marca: vehiculos.marca, modelo: vehiculos.modelo, placa: vehiculos.placa })
-        .from(gpsAsignaciones).innerJoin(vehiculos, eq(vehiculos.id, gpsAsignaciones.vehiculo_id))
-        .where(and(inArray(gpsAsignaciones.gps_id, ids), isNull(gpsAsignaciones.fecha_fin))),
+      vehiculosActuales(bd, ids),
     ]);
+    const simDe = new Map(sims.map(s => [s.gps_id, s]));
     return filas.map(fila => {
-      const sim = sims.find(s => s.gps_id === fila.id);
-      const veh = vehs.find(v => v.gps_id === fila.id);
+      const sim = simDe.get(fila.id);
       return {
         ...fila, created_at: fila.created_at.toISOString(),
         simcard: sim ? { id: sim.id, numero: sim.numero } : null,
-        vehiculo: veh ? { id: veh.id, marca: veh.marca, modelo: veh.modelo, placa: veh.placa } : null,
+        vehiculo: vehs.get(fila.id) ?? null,
       };
     });
   }
@@ -44,6 +43,33 @@ export function crearRutasGps(bd: BaseDatos, reloj: () => Date) {
       const estado = c.req.query('estado');
       if (estado && !(estadosGps as readonly string[]).includes(estado)) throw new ErrorHttp(400, 'Estado de GPS inválido');
       return c.json(await listar(estado ? { estado: estado as EstadoGps } : undefined));
+    })
+    // Desglose para la ventana de historial: vehículos y clientes que lo tuvieron, SIM y trabajos registrados.
+    .get('/:id/historial', async c => {
+      const id = leerId(c);
+      await uno(id);
+      const [periodos, sims, trabajos] = await Promise.all([
+        periodosEnVehiculos(bd, [id]),
+        bd.select({ fecha_inicio: simcardAsignaciones.fecha_inicio, fecha_fin: simcardAsignaciones.fecha_fin, id: simcards.id, numero: simcards.numero })
+          .from(simcardAsignaciones).innerJoin(simcards, eq(simcards.id, simcardAsignaciones.simcard_id))
+          .where(eq(simcardAsignaciones.gps_id, id)).orderBy(desc(simcardAsignaciones.fecha_inicio)),
+        bd.select({
+          id: instalaciones.id, fecha: instalaciones.fecha_instalacion, tipo: tiposServicio.nombre, estado: instalaciones.estado,
+          tecnico_nombre: tecnicos.nombre, cliente_nombre: clientes.nombre,
+        }).from(instalaciones)
+          .innerJoin(tiposServicio, eq(tiposServicio.id, instalaciones.tipo_servicio_id))
+          .leftJoin(tecnicos, eq(tecnicos.id, instalaciones.tecnico_id))
+          .leftJoin(vehiculos, eq(vehiculos.id, instalaciones.vehiculo_id))
+          .leftJoin(clientes, eq(clientes.id, vehiculos.cliente_id))
+          .where(and(eq(instalaciones.gps_id, id), eq(instalaciones.aprobacion, 'Aprobada')))
+          .orderBy(sql`${instalaciones.fecha_instalacion} DESC NULLS LAST`, desc(instalaciones.id)),
+      ]);
+      const historial: HistorialGps = {
+        vehiculos: periodos.map(({ gps_id: _, ...p }) => p),
+        simcards: sims.map(s => ({ fecha_inicio: s.fecha_inicio.toISOString(), fecha_fin: s.fecha_fin?.toISOString() ?? null, simcard: { id: s.id, numero: s.numero } })),
+        instalaciones: trabajos.map(t => ({ ...t, fecha: t.fecha?.toISOString() ?? null })),
+      };
+      return c.json(historial);
     })
     .get('/:id', async c => c.json(await uno(leerId(c))))
     .post('/', async c => {

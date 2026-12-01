@@ -8,6 +8,7 @@ import ComprobacionWhatsGps, { UbicacionTecnico } from '../components/Comprobaci
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
 import { usePaginado } from '../lib/paginado';
+import { EVENTO_APROBACIONES } from '../lib/sesion';
 
 // Cola de trabajos registrados por técnicos. Aprobar crea/enlaza cliente, vehículo, GPS y SIM y
 // hace las asignaciones en una sola transacción; el costo del técnico se fija aquí.
@@ -38,6 +39,7 @@ const Aprobaciones: React.FC = () => {
     try {
       await solicitarApi(`/aprobaciones/${actual.id}/aprobar`, { cuerpo: decision });
       toast.success('Trabajo aprobado');
+      window.dispatchEvent(new Event(EVENTO_APROBACIONES));
       setActual(null);
       void cargar();
     } catch (error) { toast.error(mensajeError(error, 'No se pudo aprobar')); }
@@ -51,6 +53,7 @@ const Aprobaciones: React.FC = () => {
     try {
       await solicitarApi(`/aprobaciones/${actual.id}/rechazar`, { cuerpo: { motivo } });
       toast.success('Trabajo rechazado');
+      window.dispatchEvent(new Event(EVENTO_APROBACIONES));
       setActual(null);
       void cargar();
     } catch (error) { toast.error(mensajeError(error, 'No se pudo rechazar')); }

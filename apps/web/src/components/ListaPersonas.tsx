@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, type LucideIcon } from 'lucide-react';
+import { Plus, Pencil, Trash2, IdCard, type LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Cliente, Persona } from '@easyway/shared';
 import Drawer from './Drawer';
 import EntityForm, { type DatosFormularioPersona } from './EntityForm';
+import FichaCliente from './FichaCliente';
 import { mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from './Paginacion';
 import { usePaginado } from '../lib/paginado';
@@ -26,6 +27,10 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
   const [busqueda, setBusqueda] = useState('');
   const [cajonAbierto, setCajonAbierto] = useState(false);
   const [editando, setEditando] = useState<Persona | null>(null);
+  // Clientes: ficha con vehículos, GPS y SIM. Se abre también por enlace (?cliente=ID desde GPS, Simcards o Vehículos).
+  const esCliente = ruta === '/clientes';
+  const [ficha, setFicha] = useState<Persona | null>(null);
+  const [pedido, setPedido] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     try { setPersonas(await solicitarApi<Persona[]>(ruta)); }
@@ -33,6 +38,21 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
   }, [ruta, titulo]);
 
   useEffect(() => { void cargar(); }, [cargar]);
+
+  useEffect(() => {
+    if (!esCliente) return;
+    const id = Number(new URLSearchParams(window.location.search).get('cliente'));
+    if (Number.isInteger(id) && id > 0) setPedido(id);
+  }, [esCliente]);
+  useEffect(() => {
+    if (pedido === null) return;
+    const persona = personas.find(p => p.id === pedido);
+    if (persona) { setFicha(persona); setPedido(null); }
+  }, [pedido, personas]);
+  const cerrarFicha = () => {
+    setFicha(null);
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+  };
 
   const abrir = (persona: Persona | null) => { setEditando(persona); setCajonAbierto(true); };
 
@@ -88,11 +108,19 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
               <div className="entity-info">
                 <div className="avatar">{iniciales(persona.nombre)}</div>
                 <div className="entity-details">
-                  <h3>{persona.nombre}{ruta === '/clientes' && (persona as Cliente).tipo === 'Empresa' && <span className="status-tag status-gray" style={{ marginLeft: '0.5rem' }}>Empresa</span>}</h3>
+                  <h3>
+                    {esCliente ? <button type="button" className="persona-nombre" onClick={() => setFicha(persona)}>{persona.nombre}</button> : persona.nombre}
+                    {esCliente && (persona as Cliente).tipo === 'Empresa' && <span className="status-tag status-gray" style={{ marginLeft: '0.5rem' }}>Empresa</span>}
+                  </h3>
                   <p>📞 {persona.telefono || 'Sin teléfono'} | ✉️ {persona.correo || 'Sin correo'}</p>
                 </div>
               </div>
               <div className="entity-actions">
+                {esCliente && (
+                  <button className="btn-icon" aria-label={`Ficha de ${persona.nombre}`} title="Ver ficha: vehículos, GPS y simcards" onClick={() => setFicha(persona)}>
+                    <IdCard size={18} />
+                  </button>
+                )}
                 <button className="btn-icon" aria-label={`Editar ${persona.nombre}`} onClick={() => abrir(persona)}>
                   <Pencil size={18} />
                 </button>
@@ -110,10 +138,14 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
         <EntityForm
           key={editando?.id ?? 'nuevo'}
           etiqueta={singular}
-          esCliente={ruta === '/clientes'}
+          esCliente={esCliente}
           onSubmit={guardar}
           initialValues={editando ?? undefined}
         />
+      </Drawer>
+
+      <Drawer ancho="amplio" isOpen={ficha !== null} onClose={cerrarFicha} title={ficha ? `Ficha de ${ficha.nombre}` : ''}>
+        {ficha && <FichaCliente key={ficha.id} clienteId={ficha.id} />}
       </Drawer>
     </div>
   );

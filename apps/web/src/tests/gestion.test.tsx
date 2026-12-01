@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import Clients from '../pantallas/Clients';
 import Vehicles from '../pantallas/Vehicles';
@@ -67,14 +67,17 @@ test('GPS: muestra simcard y vehículo activos y avisa que se retirará al cambi
   simularApi({
     'GET /api/gps': () => Response.json([{
       id: 11, imei: '863829070755440', modelo: 'FMB920', estado: 'Instalado', created_at: '',
-      simcard: { id: 5, numero: '8091802704' }, vehiculo: { id: 7, marca: 'TOYOTA', modelo: 'HILUX', placa: 'L123456' },
+      simcard: { id: 5, numero: '8091802704' },
+      vehiculo: { id: 7, marca: 'TOYOTA', modelo: 'HILUX', placa: 'L123456', cliente_id: 3, cliente_nombre: 'Transporte Caribe', cliente_telefono: '809-555-0101' },
     }]),
   });
   render(<Gps />);
-  expect(await screen.findByText('SIM: 8091802704')).toBeInTheDocument();
-  expect(screen.getByText('Veh: TOYOTA HILUX (L123456)')).toBeInTheDocument();
+  expect(await screen.findByText(/SIM: 8091802704/)).toBeInTheDocument();
+  // Lleva al vehículo y dice quién lo tiene.
+  expect(screen.getByRole('link', { name: /TOYOTA HILUX \(L123456\)/ })).toHaveAttribute('href', '/vehicles?vehiculo=7');
+  expect(screen.getByText(/Transporte Caribe · 809-555-0101/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Editar GPS' }));
-  fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'Dañado' } });
+  fireEvent.change(within(await screen.findByRole('dialog', { name: 'Editar GPS' })).getByLabelText('Estado'), { target: { value: 'Dañado' } });
   expect(screen.getByText(/se retirará del vehículo L123456/)).toBeInTheDocument();
 });
 

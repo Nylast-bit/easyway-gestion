@@ -6,6 +6,7 @@ import { gps, simcardAsignaciones, simcards } from '../db/esquema';
 import type { Entorno } from '../auth/middleware';
 import { leerId } from '../http/erroresBd';
 import { ErrorHttp, leerJson } from '../http/validacion';
+import { periodosEnVehiculos, seSolapan, vehiculosActuales } from './equipos';
 
 export function crearRutasSimcards(bd: BaseDatos) {
   async function listar(filtro?: { id?: number; estado?: EstadoSimcard }): Promise<SimcardFila[]> {
@@ -15,9 +16,14 @@ export function crearRutasSimcards(bd: BaseDatos) {
     const activas = await bd.select({ simcard_id: simcardAsignaciones.simcard_id, id: gps.id, imei: gps.imei }).from(simcardAsignaciones)
       .innerJoin(gps, eq(gps.id, simcardAsignaciones.gps_id))
       .where(and(inArray(simcardAsignaciones.simcard_id, filas.map(f => f.id)), isNull(simcardAsignaciones.fecha_fin)));
+    const porSim = new Map(activas.map(a => [a.simcard_id, a]));
+    const enVehiculo = await vehiculosActuales(bd, activas.map(a => a.id));
     return filas.map(fila => {
-      const activa = activas.find(a => a.simcard_id === fila.id);
-      return { ...fila, created_at: fila.created_at.toISOString(), gps: activa ? { id: activa.id, imei: activa.imei } : null };
+      const activa = porSim.get(fila.id);
+      return {
+        ...fila, created_at: fila.created_at.toISOString(), gps: activa ? { id: activa.id, imei: activa.imei } : null,
+        vehiculo: activa ? enVehiculo.get(activa.id) ?? null : null,
+      };
     });
   }
 
@@ -38,10 +44,15 @@ export function crearRutasSimcards(bd: BaseDatos) {
       const filas = await bd.select({ fecha_inicio: simcardAsignaciones.fecha_inicio, fecha_fin: simcardAsignaciones.fecha_fin, id: gps.id, imei: gps.imei, modelo: gps.modelo })
         .from(simcardAsignaciones).innerJoin(gps, eq(gps.id, simcardAsignaciones.gps_id))
         .where(eq(simcardAsignaciones.simcard_id, id)).orderBy(desc(simcardAsignaciones.fecha_inicio));
-      const historial: AsignacionHistorial[] = filas.map(f => ({
-        fecha_inicio: f.fecha_inicio.toISOString(), fecha_fin: f.fecha_fin?.toISOString() ?? null,
-        gps: { id: f.id, imei: f.imei, modelo: f.modelo },
-      }));
+      // En cada periodo de la SIM, los vehículos (y clientes) donde estuvo su GPS durante ese tiempo.
+      const periodos = await periodosEnVehiculos(bd, [...new Set(filas.map(f => f.id))]);
+      const historial: AsignacionHistorial[] = filas.map(f => {
+        const tramo = { fecha_inicio: f.fecha_inicio.toISOString(), fecha_fin: f.fecha_fin?.toISOString() ?? null };
+        return {
+          ...tramo, gps: { id: f.id, imei: f.imei, modelo: f.modelo },
+          vehiculos: periodos.filter(p => p.gps_id === f.id && seSolapan(p, tramo)).map(({ gps_id: _, ...p }) => p),
+        };
+      });
       return c.json(historial);
     })
     .get('/:id', async c => c.json(await uno(leerId(c))))

@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from 'react';
-import type { AsignacionHistorial, SimcardFila } from '@easyway/shared';
+import React, { useEffect, useMemo, useState } from 'react';
+import { estadosSimcard, type SimcardFila } from '@easyway/shared';
 import { Plus, Pencil, Trash2, Cpu, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Drawer from '../components/Drawer';
 import SimcardForm, { type DatosFormularioSimcard } from '../components/SimcardForm';
 import EstadoGps from '../components/EstadoGps';
+import FiltrosEquipos from '../components/FiltrosEquipos';
+import VehiculoDeEquipo from '../components/VehiculoDeEquipo';
+import { HistorialSimcard } from '../components/HistorialEquipo';
 import { useEstadosGps } from '../lib/estadosGps';
-import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
+import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
+import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
 import { usePaginado } from '../lib/paginado';
 
-// Función helper para asignar colores a los estados
 const getStatusClass = (status: string) => {
   switch (status) {
     case 'Disponible': return 'status-green';
@@ -21,17 +24,18 @@ const getStatusClass = (status: string) => {
   }
 };
 
+const aFiltrable = (s: SimcardFila): EquipoFiltrable => ({
+  estado: s.estado, fecha_vencimiento: s.fecha_vencimiento, imei: s.gps?.imei ?? null, en_vehiculo: s.vehiculo !== null,
+  textos: [s.numero, s.gps?.imei, s.vehiculo?.placa, s.vehiculo?.cliente_nombre],
+});
+
 const Simcards: React.FC = () => {
   const [simcards, setSimcards] = useState<SimcardFila[]>([]);
   const estados = useEstadosGps();
-  const [searchTerm, setSearchTerm] = useState('');
+  const [filtro, setFiltro] = useState<FiltroEquipos>(filtroEquiposInicial);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SimcardFila | null>(null);
-
-  // Estados para el modal de historial
-  const [historyItem, setHistoryItem] = useState<SimcardFila | null>(null);
-  const [historyData, setHistoryData] = useState<AsignacionHistorial[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historial, setHistorial] = useState<SimcardFila | null>(null);
 
   const fetchSimcards = async () => {
     try { setSimcards(await solicitarApi<SimcardFila[]>('/simcards')); }
@@ -63,30 +67,27 @@ const Simcards: React.FC = () => {
     } catch (error) { toast.error(mensajeError(error, 'No se pudo guardar')); }
   };
 
-  // Historial de asignaciones de la SIM a equipos GPS
-  const handleViewHistory = async (s: SimcardFila) => {
-    setHistoryItem(s);
-    setLoadingHistory(true);
-    try { setHistoryData(await solicitarApi<AsignacionHistorial[]>(`/simcards/${s.id}/historial`)); }
-    catch (error) { toast.error(mensajeError(error, 'Error al cargar historial')); }
-    finally { setLoadingHistory(false); }
-  };
-
-  const filtered = simcards.filter(s => s.numero.includes(searchTerm.replace(/[\s-]+/g, '')));
+  const { filtered, vencimientos } = useMemo(() => {
+    const filtrables = simcards.map(s => ({ s, f: aFiltrable(s) }));
+    // Los atajos de vencimiento cuentan con los demás filtros aplicados (no con el de vencimiento).
+    const sinVencer = filtrables.filter(x => cumpleFiltro(x.f, filtro, estados, true));
+    return {
+      filtered: sinVencer.filter(x => cumpleFiltro(x.f, filtro, estados)).map(x => x.s),
+      vencimientos: resumenVencimientos(sinVencer.map(x => x.s.fecha_vencimiento)),
+    };
+  }, [simcards, filtro, estados]);
 
   const pagina = usePaginado(filtered);
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div className="cabecera-pagina">
         <h1 style={{ fontSize: '1.5rem', fontWeight: '700' }}>Simcards</h1>
         <button className="btn-primary" onClick={handleOpenAdd}><Plus size={18} /> Agregar</button>
       </div>
 
-      <input
-        type="text" placeholder="Buscar por número..." className="form-input"
-        style={{ marginBottom: '1.5rem', maxWidth: '400px' }}
-        value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-      />
+      <FiltrosEquipos filtro={filtro} onCambio={setFiltro} estados={estadosSimcard} nombre="simcards"
+        buscar="Buscar por número, IMEI, placa o cliente..." total={filtered.length} totalSinFiltros={simcards.length}
+        vencimientos={vencimientos} conPlataforma={estados !== null} />
 
       <div className="entity-list">
         {filtered.length === 0 ? (
@@ -96,18 +97,21 @@ const Simcards: React.FC = () => {
           </div>
         ) : (
           pagina.visibles.map(s => (
-            <div key={s.id} className="entity-card">
+            <div key={s.id} className="entity-card equipo-card">
               <div className="entity-info">
                 <div className="avatar"><Cpu size={18} /></div>
                 <div className="entity-details">
                   <h3>{s.numero}</h3>
-                  <p>Vence: {s.fecha_vencimiento || 'N/A'}{s.gps ? ` | GPS: ${s.gps.imei}` : ''}</p>
-                  {s.gps && estados && <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}><EstadoGps imei={s.gps.imei} estados={estados} prefijo="GPS" /></div>}
+                  <p>Vence: {formatearVencimiento(s.fecha_vencimiento)}{s.gps ? ` | GPS: ${s.gps.imei}` : ''}</p>
+                  <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
+                    <span className={`status-tag ${getStatusClass(s.estado)}`}>{s.estado}</span>
+                    {s.gps && <EstadoGps imei={s.gps.imei} estados={estados} prefijo="GPS" />}
+                  </div>
+                  <VehiculoDeEquipo vehiculo={s.vehiculo} compacto />
                 </div>
               </div>
               <div className="entity-actions" style={{ alignItems: 'center' }}>
-                <span className={`status-tag ${getStatusClass(s.estado)}`}>{s.estado}</span>
-                <button className="btn-icon" title="Ver Historial" aria-label="Ver historial" onClick={() => handleViewHistory(s)}><Clock size={18} /></button>
+                <button className="btn-icon" title="Ver historial" aria-label="Ver historial" onClick={() => setHistorial(s)}><Clock size={18} /></button>
                 <button className="btn-icon" aria-label="Editar simcard" onClick={() => handleOpenEdit(s)}><Pencil size={18} /></button>
                 <button className="btn-icon danger" aria-label="Eliminar simcard" onClick={() => handleDelete(s.id)}><Trash2 size={18} /></button>
               </div>
@@ -117,45 +121,13 @@ const Simcards: React.FC = () => {
       </div>
       <Paginacion paginado={pagina} />
 
-      {/* Drawer Agregar/Editar */}
       <Drawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} title={editingItem ? 'Editar Simcard' : 'Nueva Simcard'}>
         <SimcardForm key={editingItem?.id ?? 'nueva'} onSubmit={handleSubmit} initialValues={editingItem || undefined} />
       </Drawer>
 
-      {/* Modal Historial */}
-      {historyItem && (
-        <div className="modal-overlay" onClick={() => setHistoryItem(null)}>
-          <div className="modal-box" onClick={e => e.stopPropagation()}>
-            <h2 style={{ marginBottom: '1.5rem' }}>Historial de {historyItem.numero}</h2>
-            {loadingHistory ? <p>Cargando...</p> : historyData.length === 0 ? (
-              <p style={{ color: '#6b7280' }}>Esta simcard no tiene asignaciones registradas.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {historyData.map((asig, index) => (
-                  <div key={index} className="vehicle-card" style={{ margin: 0, opacity: asig.fecha_fin ? 0.7 : 1 }}>
-                    <div>
-                      <div className="vehicle-title">GPS: {asig.gps.imei}</div>
-                      <div style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                        Asignada el: {formatearFecha(asig.fecha_inicio)}
-                      </div>
-                      {asig.fecha_fin ? (
-                        <span className="status-tag status-red" style={{ marginTop: '0.5rem', display: 'inline-block' }}>
-                          Retirada el: {formatearFecha(asig.fecha_fin)}
-                        </span>
-                      ) : (
-                        <span className="status-tag status-green" style={{ marginTop: '0.5rem', display: 'inline-block' }}>
-                          Asignación Activa
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button className="btn-cancel" style={{ marginTop: '1.5rem' }} onClick={() => setHistoryItem(null)}>Cerrar</button>
-          </div>
-        </div>
-      )}
+      <Drawer isOpen={historial !== null} onClose={() => setHistorial(null)} title={historial ? `Historial de ${historial.numero}` : ''}>
+        {historial && <HistorialSimcard key={historial.id} simcardId={historial.id} />}
+      </Drawer>
     </div>
   );
 };

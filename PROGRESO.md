@@ -186,6 +186,12 @@ Fases 5 → 6 → 7 → 8; la fase 4 (Docker) queda al final. Decisiones de nego
 - [x] Cobros a clientes fuera de la web (menú, pantalla, plan en Aprobaciones y opción del importador); API y datos intactos.
 - [x] Pruebas web, integración, e2e, build y capturas en 4 tamaños.
 - [ ] Probar el escáner en teléfonos reales (Android e iPhone) sobre HTTPS.
+- [x] Escáner a pantalla completa (enfoque continuo, zoom, linterna, «Tomar foto» con la cámara nativa) y prefijo `]C1` descartado.
+- [x] Fotos: la lista de vehículos ya no descarga miniaturas; la galería muestra «cargando…» y no cuenta las fotos de trabajos de campo.
+- [x] GPS y Simcards: filtros (vencimiento, WhatsGPS, estado, vehículo), contador, vehículo y cliente con enlace, historial con el desglose (`GET /gps/:id/historial`).
+- [x] Menú lateral por secciones (Negocio, Técnicos, Vencimientos y pagos, Sistema) que se amplía y contrae.
+- [x] Contador amarillo de aprobaciones pendientes en el menú y Usuarios en Sistema.
+- [x] Ficha del cliente (vehículos, GPS, SIM, vencimientos y último trabajo) con enlaces desde GPS, Simcards y Vehículos.
 - [x] Decidido (2026-12-01): la API y las tablas de cobros se conservan ocultas, sin pantallas.
 - [ ] Commit.
 

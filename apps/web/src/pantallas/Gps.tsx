@@ -1,12 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import type { GpsFila } from '@easyway/shared';
-import { Plus, Pencil, Trash2, Satellite } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { estadosGps, type GpsFila } from '@easyway/shared';
+import { Plus, Pencil, Trash2, Satellite, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Drawer from '../components/Drawer';
 import GpsForm, { type DatosFormularioGps } from '../components/GpsForm';
 import EstadoGps from '../components/EstadoGps';
+import FiltrosEquipos from '../components/FiltrosEquipos';
+import VehiculoDeEquipo from '../components/VehiculoDeEquipo';
+import { HistorialDeGps } from '../components/HistorialEquipo';
 import { useEstadosGps } from '../lib/estadosGps';
-import { mensajeError, solicitarApi } from '../lib/api';
+import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
+import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
 import { usePaginado } from '../lib/paginado';
 
@@ -20,14 +24,20 @@ const getStatusClass = (status: string) => {
   }
 };
 
+const aFiltrable = (g: GpsFila): EquipoFiltrable => ({
+  estado: g.estado, fecha_vencimiento: g.fecha_vencimiento, imei: g.imei, en_vehiculo: g.vehiculo !== null,
+  textos: [g.imei, g.modelo, g.simcard?.numero, g.vehiculo?.placa, g.vehiculo?.cliente_nombre],
+});
+
 const Gps: React.FC = () => {
   const [gpsList, setGpsList] = useState<GpsFila[]>([]);
   const estados = useEstadosGps();
-  const [searchTerm, setSearchTerm] = useState('');
+  const [filtro, setFiltro] = useState<FiltroEquipos>(filtroEquiposInicial);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<GpsFila | null>(null);
+  const [historial, setHistorial] = useState<GpsFila | null>(null);
 
-  // La API devuelve cada GPS con su simcard y vehículo activos.
+  // La API devuelve cada GPS con su simcard y vehículo (con cliente) activos.
   const fetchGps = async () => {
     try { setGpsList(await solicitarApi<GpsFila[]>('/gps')); }
     catch (error) { toast.error(mensajeError(error, 'Error al cargar GPS')); }
@@ -58,24 +68,26 @@ const Gps: React.FC = () => {
     } catch (error) { toast.error(mensajeError(error, 'No se pudo guardar')); }
   };
 
-  const filtered = gpsList.filter(g =>
-    g.imei.includes(searchTerm.trim()) ||
-    (g.modelo || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const { filtered, vencimientos } = useMemo(() => {
+    const filtrables = gpsList.map(g => ({ g, f: aFiltrable(g) }));
+    const sinVencer = filtrables.filter(x => cumpleFiltro(x.f, filtro, estados, true));
+    return {
+      filtered: sinVencer.filter(x => cumpleFiltro(x.f, filtro, estados)).map(x => x.g),
+      vencimientos: resumenVencimientos(sinVencer.map(x => x.g.fecha_vencimiento)),
+    };
+  }, [gpsList, filtro, estados]);
 
   const pagina = usePaginado(filtered);
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div className="cabecera-pagina">
         <h1 style={{ fontSize: '1.5rem', fontWeight: '700' }}>GPS</h1>
         <button className="btn-primary" onClick={handleOpenAdd}><Plus size={18} /> Agregar</button>
       </div>
 
-      <input
-        type="text" placeholder="Buscar por IMEI o modelo..." className="form-input"
-        style={{ marginBottom: '1.5rem', maxWidth: '400px' }}
-        value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-      />
+      <FiltrosEquipos filtro={filtro} onCambio={setFiltro} estados={estadosGps} nombre="GPS"
+        buscar="Buscar por IMEI, modelo, SIM, placa o cliente..." total={filtered.length} totalSinFiltros={gpsList.length}
+        vencimientos={vencimientos} conPlataforma={estados !== null} />
 
       <div className="entity-list">
         {filtered.length === 0 ? (
@@ -85,26 +97,22 @@ const Gps: React.FC = () => {
           </div>
         ) : (
           pagina.visibles.map(g => (
-            <div key={g.id} className="entity-card" style={{ alignItems: 'flex-start' }}>
-              <div className="entity-info" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                  <div className="avatar"><Satellite size={18} /></div>
-                  <div className="entity-details">
-                    <h3>IMEI: {g.imei}</h3>
-                    <p>Modelo: {g.modelo || 'N/A'}</p>
+            <div key={g.id} className="entity-card equipo-card">
+              <div className="entity-info">
+                <div className="avatar"><Satellite size={18} /></div>
+                <div className="entity-details">
+                  <h3>IMEI: {g.imei}</h3>
+                  <p>Modelo: {g.modelo || 'N/A'} | Vence: {formatearVencimiento(g.fecha_vencimiento)}{g.simcard ? ` | SIM: ${g.simcard.numero}` : ''}</p>
+                  <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
+                    <span className={`status-tag ${getStatusClass(g.estado)}`}>{g.estado}</span>
+                    <EstadoGps imei={g.imei} estados={estados} />
                   </div>
-                </div>
-
-                {/* Etiquetas de relaciones */}
-                <div className="vehicle-tags" style={{ marginLeft: '58px', marginTop: '0.5rem' }}>
-                  <span className={`status-tag ${getStatusClass(g.estado)}`}>{g.estado}</span>
-                  <EstadoGps imei={g.imei} estados={estados} />
-                  {g.simcard && <span className="vehicle-tag">SIM: {g.simcard.numero}</span>}
-                  {g.vehiculo && <span className="vehicle-tag">Veh: {g.vehiculo.marca} {g.vehiculo.modelo} ({g.vehiculo.placa || 'S/P'})</span>}
+                  <VehiculoDeEquipo vehiculo={g.vehiculo} compacto />
                 </div>
               </div>
 
-              <div className="entity-actions">
+              <div className="entity-actions" style={{ alignItems: 'center' }}>
+                <button className="btn-icon" title="Ver historial" aria-label="Ver historial" onClick={() => setHistorial(g)}><Clock size={18} /></button>
                 <button className="btn-icon" aria-label="Editar GPS" onClick={() => handleOpenEdit(g)}><Pencil size={18} /></button>
                 <button className="btn-icon danger" aria-label="Eliminar GPS" onClick={() => handleDelete(g.id)}><Trash2 size={18} /></button>
               </div>
@@ -116,6 +124,10 @@ const Gps: React.FC = () => {
 
       <Drawer isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} title={editingItem ? 'Editar GPS' : 'Nuevo GPS'}>
         <GpsForm key={editingItem?.id ?? 'nuevo'} onSubmit={handleSubmit} initialValues={editingItem || undefined} />
+      </Drawer>
+
+      <Drawer isOpen={historial !== null} onClose={() => setHistorial(null)} title={historial ? `Historial del GPS ${historial.imei}` : ''}>
+        {historial && <HistorialDeGps key={historial.id} gpsId={historial.id} />}
       </Drawer>
     </div>
   );

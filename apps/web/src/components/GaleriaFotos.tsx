@@ -11,6 +11,10 @@ import { ErrorFoto, prepararFoto } from '../lib/imagenes';
 // En la galería del vehículo, las fotos tomadas con un trabajo se muestran pero no cuentan en su límite.
 const GaleriaFotos: React.FC<{ vehiculoId?: number; trabajoId?: number; titulo?: string }> = ({ vehiculoId, trabajoId, titulo }) => {
   const [fotos, setFotos] = useState<FotoVehiculo[]>([]);
+  // null mientras llega la lista; así no se muestra «0 fotos» antes de tiempo.
+  const [cargada, setCargada] = useState(false);
+  // Fotos cuya imagen ya se descargó (antes se ve un recuadro de carga).
+  const [descargadas, setDescargadas] = useState<Set<number>>(() => new Set());
   const [subiendo, setSubiendo] = useState(0);
   const [ampliada, setAmpliada] = useState<string | null>(null);
   const archivoRef = useRef<HTMLInputElement>(null);
@@ -22,11 +26,14 @@ const GaleriaFotos: React.FC<{ vehiculoId?: number; trabajoId?: number; titulo?:
   const cargar = useCallback(async () => {
     try { setFotos(await solicitarApi<FotoVehiculo[]>(ruta)); }
     catch (error) { toast.error(mensajeError(error, 'No se pudieron cargar las fotos')); }
+    finally { setCargada(true); }
   }, [ruta]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
+  // En la galería del vehículo solo cuentan para el límite las fotos subidas aquí, no las de trabajos de campo.
   const ocupadas = deTrabajo ? fotos.length : fotos.filter(f => !f.trabajo_id).length;
+  const deTrabajos = fotos.length - ocupadas;
 
   const subir = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const elegidos = Array.from(e.target.files ?? []);
@@ -67,12 +74,22 @@ const GaleriaFotos: React.FC<{ vehiculoId?: number; trabajoId?: number; titulo?:
 
   return (
     <div className="form-group">
-      <label className="form-label">{titulo ?? (deTrabajo ? 'Fotos del trabajo' : 'Fotos del vehículo')} — {ocupadas}/{maximo}</label>
+      <label className="form-label">
+        {titulo ?? (deTrabajo ? 'Fotos del trabajo' : 'Fotos del vehículo')} — {cargada ? `${ocupadas}/${maximo}` : 'cargando…'}
+      </label>
+      {cargada && deTrabajos > 0 && (
+        <p className="galeria-nota">{deTrabajos === 1 ? '1 foto viene' : `${deTrabajos} fotos vienen`} de trabajos de campo y no cuentan en el límite de {maximo}.</p>
+      )}
 
       <div className="vehicle-images-grid">
+        {!cargada && [0, 1, 2].map(i => <div key={`cargando-${i}`} className="vehicle-image-preview foto-cargando" aria-hidden="true" />)}
         {fotos.map(foto => (
-          <div key={foto.id} className="vehicle-image-preview" onClick={() => setAmpliada(foto.url)}>
-            <img src={foto.url} alt={`${deTrabajo ? 'Foto del trabajo' : 'Foto del vehículo'}${foto.autor ? ` subida por ${foto.autor}` : ''}`} />
+          <div key={foto.id} className={`vehicle-image-preview${descargadas.has(foto.id) ? '' : ' foto-cargando'}`} onClick={() => setAmpliada(foto.url)}>
+            <img src={foto.url} loading="lazy" decoding="async"
+              onLoad={() => setDescargadas(previas => new Set(previas).add(foto.id))}
+              onError={() => setDescargadas(previas => new Set(previas).add(foto.id))}
+              alt={`${deTrabajo ? 'Foto del trabajo' : 'Foto del vehículo'}${foto.autor ? ` subida por ${foto.autor}` : ''}${foto.trabajo_id ? ' (trabajo de campo)' : ''}`} />
+            {!deTrabajo && foto.trabajo_id && <span className="foto-origen">Trabajo</span>}
             {foto.propia && (
               <button type="button" className="vehicle-image-remove" aria-label="Eliminar foto"
                 onClick={e => { e.stopPropagation(); void borrar(foto); }}>
@@ -88,7 +105,7 @@ const GaleriaFotos: React.FC<{ vehiculoId?: number; trabajoId?: number; titulo?:
         ))}
       </div>
 
-      {puedeAgregar && (
+      {cargada && puedeAgregar && (
         <div className="vehicle-image-actions">
           <button type="button" className="vehicle-action-btn" onClick={() => camaraRef.current?.click()}>
             <Camera size={16} /> Tomar foto
@@ -101,7 +118,7 @@ const GaleriaFotos: React.FC<{ vehiculoId?: number; trabajoId?: number; titulo?:
       <input ref={archivoRef} type="file" accept="image/*" multiple hidden onChange={subir} data-testid="subir-fotos" />
       <input ref={camaraRef} type="file" accept="image/*" capture="environment" hidden onChange={subir} />
 
-      {fotos.length === 0 && !subiendo && (
+      {cargada && fotos.length === 0 && !subiendo && (
         <p style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
           <ImageIcon size={12} /> Sin fotos todavía. JPG, PNG o WebP de hasta {TAMANO_MAXIMO_FOTO / 1024 / 1024} MB.
         </p>
