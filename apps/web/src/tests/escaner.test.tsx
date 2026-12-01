@@ -52,7 +52,7 @@ test('campo IMEI: el botón de cámara abre el escáner y sin cámara permite es
   expect(cambio).toHaveBeenCalledWith('35 47');
   fireEvent.click(screen.getByRole('button', { name: 'Escanear IMEI con la cámara' }));
   // jsdom no tiene cámara: el escáner avisa y ofrece escribir a mano.
-  expect(await screen.findByText(/no permite usar la cámara/)).toBeInTheDocument();
+  expect(await screen.findByText(/No se pudo abrir la cámara aquí/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Escribir a mano' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escanear IMEI' })).not.toBeInTheDocument());
 });
