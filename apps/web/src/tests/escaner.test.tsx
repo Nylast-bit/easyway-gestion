@@ -17,6 +17,10 @@ test('escáner: extrae el IMEI de 15 dígitos del texto del código de barras', 
   expect(imeiDeCodigo('IMEI:354778346665717')).toBe('354778346665717');
   // Si hay varios números de 15 dígitos, gana el que tiene el dígito de control correcto.
   expect(imeiDeCodigo('SN 123456789012345 IMEI 354778346665717')).toBe('354778346665717');
+  // El lector antepone el identificador de simbología "]C1" (Code 128 con FNC1): se descarta.
+  expect(imeiDeCodigo(']C1354778346657342')).toBe('354778346657342');
+  expect(imeiDeCodigo('<<]C1354778346657342>>')).toBe('354778346657342');
+  expect(imeiDeCodigo(']C1354778346665717')).toBe('354778346665717');
   expect(imeiDeCodigo('R16 Ver:E')).toBeNull();
   expect(imeiDeCodigo('3547783466657171')).toBeNull();
 });
