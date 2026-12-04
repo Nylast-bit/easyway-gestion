@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
-  esquemaTrabajoCampo, fechaEnRD, normalizarClaveNombre,
+  camposEditables, esquemaTrabajoCampo, fechaEnRD, normalizarClaveNombre,
   type ClienteCampo, type PanelTecnico, type PropuestaCampo, type ResumenCostoTecnico, type TrabajoCampo, type UbicacionTelefono, type VehiculoCampo,
 } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
-import { clientes, gps, gpsAsignaciones, instalaciones, simcards, tecnicos, tiposServicio, usuarios, vehiculoImagenes, vehiculos } from '../db/esquema';
+import { clientes, gps, gpsAsignaciones, instalaciones, simcardAsignaciones, simcards, tecnicos, tiposServicio, usuarios, vehiculoImagenes, vehiculos } from '../db/esquema';
 import type { Entorno } from '../auth/middleware';
 import { ErrorHttp, leerJson } from '../http/validacion';
 import { fichaTecnico } from './acceso';
@@ -19,6 +19,17 @@ const patron = (texto: string) => `%${texto.replace(/[\\%_]/g, c => `\\${c}`)}%`
 export function ubicacionDe(inst: Pick<typeof instalaciones.$inferSelect, 'ubicacion_lat' | 'ubicacion_lon' | 'ubicacion_precision' | 'ubicacion_at'>): UbicacionTelefono | null {
   if (inst.ubicacion_lat === null || inst.ubicacion_lon === null || !inst.ubicacion_at) return null;
   return { lat: inst.ubicacion_lat, lon: inst.ubicacion_lon, precision: inst.ubicacion_precision ?? 0, capturada_at: inst.ubicacion_at.toISOString() };
+}
+
+/** GPS (IMEI) y SIM asignados ahora a cada vehículo. */
+async function equiposActuales(bd: Pick<BaseDatos, 'select'>, vehiculoIds: number[]) {
+  if (!vehiculoIds.length) return new Map<number, { imei: string; sim: string | null }>();
+  const filas = await bd.select({ vehiculo_id: gpsAsignaciones.vehiculo_id, imei: gps.imei, sim: simcards.numero }).from(gpsAsignaciones)
+    .innerJoin(gps, eq(gps.id, gpsAsignaciones.gps_id))
+    .leftJoin(simcardAsignaciones, and(eq(simcardAsignaciones.gps_id, gps.id), isNull(simcardAsignaciones.fecha_fin)))
+    .leftJoin(simcards, eq(simcards.id, simcardAsignaciones.simcard_id))
+    .where(and(inArray(gpsAsignaciones.vehiculo_id, vehiculoIds), isNull(gpsAsignaciones.fecha_fin)));
+  return new Map(filas.map(f => [f.vehiculo_id, { imei: f.imei, sim: f.sim }]));
 }
 
 /** Trabajos (instalaciones) con datos de la propuesta cuando aún no hay vehículo/GPS enlazados. */
@@ -77,8 +88,10 @@ async function buscarCoincidencias(bd: Pick<BaseDatos, 'select'>, p: PropuestaCa
   const vehiculosIguales: VehiculoCampo[] = v && (v.placa || v.chasis)
     ? (await bd.select({ id: vehiculos.id, marca: vehiculos.marca, modelo: vehiculos.modelo, placa: vehiculos.placa, tipo: vehiculos.tipo }).from(vehiculos)
       .where(or(v.placa ? eq(vehiculos.placa, v.placa) : undefined, v.chasis ? eq(vehiculos.chasis, v.chasis) : undefined)).limit(10))
-      .map(x => ({ id: x.id, descripcion: describirVehiculo(x), placa: x.placa, tipo: x.tipo }))
+      .map(x => ({ id: x.id, descripcion: describirVehiculo(x), placa: x.placa, tipo: x.tipo, imei: null as string | null, sim: null as string | null }))
     : [];
+  const equiposIguales = await equiposActuales(bd, vehiculosIguales.map(x => x.id));
+  for (const x of vehiculosIguales) { x.imei = equiposIguales.get(x.id)?.imei ?? null; x.sim = equiposIguales.get(x.id)?.sim ?? null; }
   const [equipo] = await bd.select({ id: gps.id, estado: gps.estado, marca: vehiculos.marca, modelo: vehiculos.modelo, placa: vehiculos.placa }).from(gps)
     .leftJoin(gpsAsignaciones, and(eq(gpsAsignaciones.gps_id, gps.id), isNull(gpsAsignaciones.fecha_fin)))
     .leftJoin(vehiculos, eq(vehiculos.id, gpsAsignaciones.vehiculo_id)).where(eq(gps.imei, p.imei));
@@ -127,7 +140,11 @@ export function crearRutasCampo(bd: BaseDatos) {
       if (!Number.isInteger(cliente) || cliente <= 0) throw new ErrorHttp(400, 'Indica cliente_id');
       const filas = await bd.select({ id: vehiculos.id, marca: vehiculos.marca, modelo: vehiculos.modelo, placa: vehiculos.placa, tipo: vehiculos.tipo })
         .from(vehiculos).where(eq(vehiculos.cliente_id, cliente)).orderBy(asc(vehiculos.id));
-      return c.json(filas.map(v => ({ id: v.id, descripcion: describirVehiculo(v), placa: v.placa, tipo: v.tipo })) satisfies VehiculoCampo[]);
+      const equipos = await equiposActuales(bd, filas.map(v => v.id));
+      return c.json(filas.map(v => ({
+        id: v.id, descripcion: describirVehiculo(v), placa: v.placa, tipo: v.tipo,
+        imei: equipos.get(v.id)?.imei ?? null, sim: equipos.get(v.id)?.sim ?? null,
+      })) satisfies VehiculoCampo[]);
     })
     .get('/trabajos', async c => c.json(await listarTrabajos(bd, [eq(instalaciones.tecnico_id, exigirTecnico(c.get('usuario')))])))
     .post('/trabajos', async c => {
@@ -143,8 +160,17 @@ export function crearRutasCampo(bd: BaseDatos) {
           const [vehiculo] = await tx.select({ cliente_id: vehiculos.cliente_id }).from(vehiculos).where(eq(vehiculos.id, datos.vehiculo_id));
           if (!vehiculo || vehiculo.cliente_id !== datos.cliente_id) throw new ErrorHttp(400, 'El vehículo elegido no pertenece a ese cliente');
         }
-        const [tipo] = await tx.select({ activo: tiposServicio.activo }).from(tiposServicio).where(eq(tiposServicio.id, datos.tipo_servicio_id));
+        const [tipo] = await tx.select({ activo: tiposServicio.activo, nombre: tiposServicio.nombre }).from(tiposServicio).where(eq(tiposServicio.id, datos.tipo_servicio_id));
         if (!tipo?.activo) throw new ErrorHttp(400, 'Tipo de servicio no disponible');
+        // Vehículo registrado con GPS: el IMEI y la SIM solo cambian con los tipos de servicio que lo permiten.
+        if (datos.vehiculo_id) {
+          const actual = (await equiposActuales(tx, [datos.vehiculo_id])).get(datos.vehiculo_id);
+          const editables = camposEditables(tipo.nombre);
+          if (actual && !editables.imei && datos.imei !== actual.imei)
+            throw new ErrorHttp(400, `Con «${tipo.nombre}» el IMEI debe ser el que ya tiene el vehículo (${actual.imei})`);
+          if (actual?.sim && !editables.sim && datos.sim && datos.sim !== actual.sim)
+            throw new ErrorHttp(400, `Con «${tipo.nombre}» la SIM debe ser la que ya tiene el vehículo (${actual.sim})`);
+        }
         const propuesta: PropuestaCampo = { cliente_id: datos.cliente_id, cliente_nuevo: datos.cliente_nuevo, vehiculo_nuevo: datos.vehiculo_nuevo, imei: datos.imei, sim: datos.sim };
         // Nada toca inventario ni asignaciones hasta que un administrador lo apruebe.
         // Con clave de idempotencia, un reenvío del mismo borrador (cola sin conexión) no inserta otra fila:

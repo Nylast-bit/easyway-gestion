@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { prepararAislamiento, usuarioPrueba } from './sesion';
 
@@ -151,6 +152,24 @@ const comprobacion = {
 };
 
 // PNG 2×2 válido para miniaturas de fotos simuladas.
+/** PNG real (degradado) que el navegador puede decodificar: lo usa el editor de fotos. */
+function pngDegradado(ancho: number, alto: number) {
+  const bloque = (tipo: string, datos: Buffer) => {
+    const largo = Buffer.alloc(4); largo.writeUInt32BE(datos.length);
+    const cuerpo = Buffer.concat([Buffer.from(tipo, 'ascii'), datos]);
+    const control = Buffer.alloc(4); control.writeUInt32BE(crc32(cuerpo));
+    return Buffer.concat([largo, cuerpo, control]);
+  };
+  const cabecera = Buffer.alloc(13);
+  cabecera.writeUInt32BE(ancho, 0); cabecera.writeUInt32BE(alto, 4); cabecera[8] = 8; cabecera[9] = 2;
+  const filas = Buffer.alloc((ancho * 3 + 1) * alto);
+  for (let y = 0; y < alto; y++) for (let x = 0; x < ancho; x++) {
+    const i = y * (ancho * 3 + 1) + 1 + x * 3;
+    filas[i] = 40 + Math.round((x / ancho) * 120); filas[i + 1] = 60 + Math.round((y / alto) * 100); filas[i + 2] = 90;
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloque('IHDR', cabecera), bloque('IDAT', deflateSync(filas)), bloque('IEND', Buffer.alloc(0))]);
+}
+
 const PNG_MUESTRA = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYGD4z8DAwMDAwMDAAAANAAH/kFz4AAAAAElFTkSuQmCC';
 const trabajosTecnico = [
   { ...trabajoCampo, coincidencias: { clientes: [], vehiculos: [], gps: null, simcard: null } },
@@ -490,10 +509,30 @@ for (const tamano of TAMANOS) {
       // El botón de enviar queda fijo al pie del panel: visible sin desplazar el formulario.
       await expect(page.getByRole('button', { name: 'Enviar trabajo' })).toBeInViewport({ ratio: 1 });
       const png = Buffer.from(PNG_MUESTRA, 'base64');
-      await page.getByTestId('adjuntar-trabajo').setInputFiles([1, 2, 3, 4].map(n => ({ name: `foto-del-tablero-y-del-equipo-${n}.png`, mimeType: 'image/png', buffer: png })));
+      await page.getByTestId('adjuntar-trabajo').setInputFiles([1, 2, 3, 4].map(n => ({ name: `foto-del-tablero-y-del-equipo-${n}.png`, mimeType: 'image/png', buffer: n === 1 ? pngDegradado(800, 600) : png })));
       await expect(page.getByText('Fotos — 4/10')).toBeVisible();
       await page.getByText('Fotos — 4/10').scrollIntoViewIfNeeded();
       await capturar('21c-nuevo-trabajo-fotos');
+      // Editor de la foto: una flecha y un círculo en amarillo.
+      await page.getByRole('button', { name: 'Editar foto 1' }).click();
+      const lienzo = page.locator('.editor-lienzo');
+      await expect(lienzo).toBeVisible();
+      await page.getByRole('radio', { name: 'Amarillo' }).click();
+      await page.getByRole('radio', { name: 'Flecha' }).click();
+      const caja = (await lienzo.boundingBox())!;
+      await page.mouse.move(caja.x + caja.width * 0.15, caja.y + caja.height * 0.8);
+      await page.mouse.down();
+      await page.mouse.move(caja.x + caja.width * 0.45, caja.y + caja.height * 0.45, { steps: 5 });
+      await page.mouse.up();
+      await page.getByRole('radio', { name: 'Círculo' }).click();
+      await page.mouse.move(caja.x + caja.width * 0.5, caja.y + caja.height * 0.2);
+      await page.mouse.down();
+      await page.mouse.move(caja.x + caja.width * 0.85, caja.y + caja.height * 0.5, { steps: 5 });
+      await page.mouse.up();
+      await expect(page.getByRole('button', { name: 'Deshacer' })).toBeEnabled();
+      await capturar('21m-editor-foto');
+      await page.getByRole('button', { name: 'Listo' }).click();
+      await expect(page.getByRole('dialog', { name: 'Editar foto' })).toHaveCount(0);
       // Aviso de ubicación del teléfono (Playwright concede la geolocalización con un punto fijo).
       await expect(page.getByText(/Ubicación lista/)).toBeVisible();
       await page.getByText(/Ubicación lista/).scrollIntoViewIfNeeded();
@@ -504,6 +543,19 @@ for (const tamano of TAMANOS) {
       await capturar('21k-escaner-imei');
       await page.getByRole('button', { name: 'Escribir a mano' }).click();
       await expect(page.getByRole('button', { name: 'Enviar trabajo' })).toBeInViewport({ ratio: 1 });
+      // Vehículo ya registrado: IMEI y SIM salen de él y quedan bloqueados en una Instalación.
+      await page.route('**/api/campo/clientes?q=*', route => route.fulfill({ json: [{ id: 1, nombre: clientes[0].nombre }] }));
+      await page.route('**/api/campo/vehiculos?cliente_id=1', route => route.fulfill({ json: [
+        { id: 7, descripcion: 'TOYOTA HILUX DOBLE CABINA (L123456)', placa: 'L123456', tipo: 'Carro', imei: gps[0].imei, sim: '89010260000000000005' },
+      ] }));
+      await page.goto('/field');
+      await page.getByRole('button', { name: /Nuevo trabajo/ }).click();
+      await page.getByLabel('Cliente *').fill('Transporte');
+      await page.getByRole('option', { name: clientes[0].nombre }).click();
+      await page.getByRole('combobox', { name: 'Vehículo *' }).selectOption('7');
+      await expect(page.locator('#campo-imei')).toHaveValue(gps[0].imei);
+      await page.locator('#campo-imei').scrollIntoViewIfNeeded();
+      await capturar('21n-vehiculo-registrado');
       // Fotos de un trabajo pendiente desde "Mis trabajos".
       await page.goto('/field');
       await page.getByRole('button', { name: 'Fotos (3)' }).first().click();

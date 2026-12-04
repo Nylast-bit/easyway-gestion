@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dinero } from './cobros';
 import { esquemaCliente, idObligatorio, textoOpcional, tiposVehiculo, type EstadoInstalacion, type TipoVehiculo } from './entidades';
-import { normalizarSim } from './importacion';
+import { claveTexto, normalizarSim } from './importacion';
 import { esquemaUbicacionTelefono, type UbicacionTelefono } from './ubicacion';
 
 // Trabajo de campo (fase 7): el técnico registra; el administrador aprueba, fija el costo y paga.
@@ -74,7 +74,24 @@ export const esquemaDesmarcarCosto = z.object({ motivo: z.string().trim().min(3,
 
 // Respuestas.
 export interface ClienteCampo { id: number; nombre: string }
-export interface VehiculoCampo { id: number; descripcion: string; placa: string | null; tipo: TipoVehiculo }
+export interface VehiculoCampo {
+  id: number; descripcion: string; placa: string | null; tipo: TipoVehiculo;
+  /** GPS y SIM que tiene asignados ahora (se rellenan solos en el formulario). */
+  imei: string | null; sim: string | null;
+}
+
+/**
+ * En un vehículo ya registrado que tiene GPS, qué se puede cambiar según el tipo de servicio:
+ * Cambio de SIM → solo la SIM; Cambio de equipo → solo el IMEI; Reinstalación y Mantenimiento → ambos;
+ * cualquier otro tipo → nada (se usa lo que el vehículo ya tiene).
+ */
+export function camposEditables(tipoServicio: string): { imei: boolean; sim: boolean } {
+  const clave = claveTexto(tipoServicio);
+  if (clave === 'cambio de sim') return { imei: false, sim: true };
+  if (clave === 'cambio de equipo') return { imei: true, sim: false };
+  if (/^(reinstalacion|mantenimiento)/.test(clave)) return { imei: true, sim: true };
+  return { imei: false, sim: false };
+}
 
 export interface TrabajoCampo {
   id: number; aprobacion: 'Pendiente' | 'Aprobada' | 'Rechazada'; estado: EstadoInstalacion; tipo: string;

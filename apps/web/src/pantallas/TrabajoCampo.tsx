@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Camera, CloudOff, MapPin, Plus, RotateCw, Smartphone, Trash2 } from 'lucide-react';
+import { Camera, CloudOff, Lock, MapPin, Plus, RotateCw, Smartphone, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { tiposVehiculo, type ClienteCampo, type ResumenCostoTecnico, type TipoServicioFila, type TrabajoCampo as Trabajo, type VehiculoCampo } from '@easyway/shared';
+import { camposEditables, tiposVehiculo, type ClienteCampo, type ResumenCostoTecnico, type TipoServicioFila, type TrabajoCampo as Trabajo, type VehiculoCampo } from '@easyway/shared';
 import Drawer from '../components/Drawer';
 import GaleriaFotos from '../components/GaleriaFotos';
 import FotosPendientes from '../components/FotosPendientes';
@@ -21,7 +21,7 @@ const claseAprobacion = { Pendiente: 'status-yellow', Aprobada: 'status-green', 
 const formularioVacio = () => ({
   cliente: null as ClienteCampo | null, clienteNuevo: false, nuevoCliente: { nombre: '', telefono: '', tipo: 'Particular' },
   vehiculo_id: '' as string, vehiculoNuevo: false, nuevoVehiculo: { placa: '', marca: '', modelo: '', color: '', tipo: 'Carro' },
-  imei: '', sim: '', tipo_servicio_id: '' as string, fecha: aFechaHoraLocal(null), notas: '',
+  imei: '', sim: '', tipo_servicio_id: '' as string, vehiculo_rellenado: null as number | null, fecha: aFechaHoraLocal(null), notas: '',
 });
 
 // Pantalla del técnico en campo: registra trabajos (quedan pendientes de aprobación) y ve su historial y costos.
@@ -180,6 +180,26 @@ const TrabajoCampo: React.FC = () => {
   };
 
   const pedirVehiculoNuevo = f.clienteNuevo || f.vehiculoNuevo || (f.cliente !== null && vehiculos.length === 0);
+  // Vehículo registrado con GPS: IMEI y SIM salen de él y solo se cambian con Cambio de SIM (SIM), Cambio de equipo (IMEI),
+  // Reinstalación o Mantenimiento (ambos). Si el vehículo aún no tiene GPS, quedan libres. La API aplica la misma regla.
+  const vehiculoElegido = !pedirVehiculoNuevo ? vehiculos.find(v => String(v.id) === f.vehiculo_id) ?? null : null;
+  const nombreTipo = tipos.find(t => String(t.id) === f.tipo_servicio_id)?.nombre ?? '';
+  const editables = camposEditables(nombreTipo);
+  const imeiBloqueado = Boolean(vehiculoElegido?.imei) && !editables.imei;
+  const simBloqueada = Boolean(vehiculoElegido?.sim) && !editables.sim;
+  // Al elegir el vehículo (o pasar a un tipo que no permite cambios) se ponen sus datos.
+  useEffect(() => {
+    if (!vehiculoElegido) return;
+    setF(prev => {
+      const otro = prev.vehiculo_rellenado !== vehiculoElegido.id;
+      // Vehículo sin GPS: campos libres; si venían de otro vehículo, se vacían.
+      if (!vehiculoElegido.imei) return otro ? { ...prev, imei: prev.vehiculo_rellenado ? '' : prev.imei, sim: prev.vehiculo_rellenado ? '' : prev.sim, vehiculo_rellenado: vehiculoElegido.id } : prev;
+      const imei = imeiBloqueado || otro ? vehiculoElegido.imei : prev.imei;
+      const sim = simBloqueada || otro ? vehiculoElegido.sim ?? '' : prev.sim;
+      return imei === prev.imei && sim === prev.sim && !otro ? prev : { ...prev, imei, sim, vehiculo_rellenado: vehiculoElegido.id };
+    });
+  }, [vehiculoElegido, imeiBloqueado, simBloqueada]);
+  const tiposQueCambian = (campo: 'imei' | 'sim') => tipos.filter(t => camposEditables(t.nombre)[campo]).map(t => t.nombre).join(', ');
 
   const pagina = usePaginado(trabajos);
   return (
@@ -324,12 +344,15 @@ const TrabajoCampo: React.FC = () => {
 
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label" htmlFor="campo-imei">IMEI *</label>
-              <CampoImei id="campo-imei" required value={f.imei} onChange={imei => setF(prev => ({ ...prev, imei }))} />
+              <label className="form-label" htmlFor="campo-imei">IMEI *{imeiBloqueado && <Lock size={13} className="campo-candado" aria-label="(del vehículo)" />}</label>
+              <CampoImei id="campo-imei" required bloqueado={imeiBloqueado} value={f.imei} onChange={imei => setF(prev => ({ ...prev, imei }))} />
+              {imeiBloqueado && <p className="campo-bloqueado">Es el GPS de este vehículo. Para cambiarlo elige: {tiposQueCambian('imei') || 'Cambio de equipo'}.</p>}
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="campo-sim">SIM</label>
-              <input id="campo-sim" className="form-input" inputMode="tel" maxLength={25} value={f.sim} onChange={e => setF({ ...f, sim: e.target.value })} />
+              <label className="form-label" htmlFor="campo-sim">SIM{simBloqueada && <Lock size={13} className="campo-candado" aria-label="(del vehículo)" />}</label>
+              <input id="campo-sim" className="form-input" inputMode="tel" maxLength={25} value={f.sim} readOnly={simBloqueada} aria-readonly={simBloqueada || undefined}
+                onChange={e => setF({ ...f, sim: e.target.value })} />
+              {simBloqueada && <p className="campo-bloqueado">Es la SIM de este vehículo. Para cambiarla elige: {tiposQueCambian('sim') || 'Cambio de SIM'}.</p>}
             </div>
           </div>
           <div className="form-group">

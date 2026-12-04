@@ -192,6 +192,9 @@ Fases 5 → 6 → 7 → 8; la fase 4 (Docker) queda al final. Decisiones de nego
 - [x] Menú lateral por secciones (Negocio, Técnicos, Vencimientos y pagos, Sistema) que se amplía y contrae.
 - [x] Contador amarillo de aprobaciones pendientes en el menú y Usuarios en Sistema.
 - [x] Ficha del cliente (vehículos, GPS, SIM, vencimientos y último trabajo) con enlaces desde GPS, Simcards y Vehículos.
+- [x] Registrar: IMEI y SIM del vehículo registrado se rellenan solos y solo se cambian según el tipo de servicio (también validado en la API).
+- [x] Editor de fotos al registrar un trabajo: lápiz, flecha, círculo, cuadrado, colores y grosor.
+- [ ] Probar el editor de fotos y el autollenado en teléfonos reales.
 - [x] Decidido (2026-12-01): la API y las tablas de cobros se conservan ocultas, sin pantallas.
 - [ ] Commit.
 

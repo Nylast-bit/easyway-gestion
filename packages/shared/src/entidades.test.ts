@@ -31,3 +31,13 @@ test('instalación: requiere vehículo y GPS, fecha ISO con zona y tipo conocido
   expect(esquemaInstalacion.safeParse({ vehiculo_id: 1, gps_id: 2, tipo_servicio_id: 1, fecha_instalacion: '2026-10-18T16:30' }).success).toBe(false);
   expect(esquemaInstalacion.safeParse({ vehiculo_id: 1, gps_id: 2 }).success).toBe(false);
 });
+
+test('campo: qué se puede cambiar del GPS/SIM de un vehículo registrado según el tipo de servicio', async () => {
+  const { camposEditables } = await import('./campo');
+  expect(camposEditables('Cambio de SIM')).toEqual({ imei: false, sim: true });
+  expect(camposEditables('Cambio de equipo')).toEqual({ imei: true, sim: false });
+  expect(camposEditables('Reinstalación')).toEqual({ imei: true, sim: true });
+  expect(camposEditables('mantenimiento')).toEqual({ imei: true, sim: true });
+  expect(camposEditables('Instalación')).toEqual({ imei: false, sim: false });
+  expect(camposEditables('Desinstalación')).toEqual({ imei: false, sim: false });
+});

@@ -15,7 +15,7 @@ let app: ReturnType<typeof crearApp>;
 const sesiones: Record<string, string> = {};
 const CLAVE = 'clave-segura-123';
 const reloj = () => new Date('2026-10-18T15:00:00Z');
-const INSTALACION = 1, MANTENIMIENTO = 3, DESINSTALACION = 9;
+const INSTALACION = 1, MANTENIMIENTO = 3, CAMBIO_EQUIPO = 4, CAMBIO_SIM = 5, DESINSTALACION = 9;
 
 async function api(ruta: string, opciones: { metodo?: string; cuerpo?: unknown; quien?: string } = {}) {
   const r = await app.request(`/api${ruta}`, {
@@ -95,6 +95,19 @@ test('flujo completo: registro en campo, aprobación con unión de duplicados, i
 
   // Mantenimiento del mismo equipo y vehículo existentes: no cambia asignaciones.
   const vehiculo = aprobado.datos.vehiculo_id;
+  // Vehículo registrado: la lista trae su GPS y SIM, y solo ciertos tipos permiten cambiarlos.
+  expect((await api(`/campo/vehiculos?cliente_id=${existente.id}`, { quien: 'tec.a' })).datos)
+    .toEqual([expect.objectContaining({ id: vehiculo, imei: '863829070000001', sim: '8095551001' })]);
+  const otroImei = (tipo: number, extra: Record<string, unknown> = {}) =>
+    api('/campo/trabajos', { quien: 'tec.a', cuerpo: trabajo({ cliente_id: existente.id, vehiculo_id: vehiculo, imei: '863829070000099', tipo_servicio_id: tipo, ...extra }) });
+  const instalacionOtro = await otroImei(INSTALACION);
+  expect(instalacionOtro.estado).toBe(400);
+  expect(instalacionOtro.datos.error).toMatch(/el IMEI debe ser el que ya tiene el vehículo \(863829070000001\)/);
+  expect((await otroImei(CAMBIO_SIM)).estado).toBe(400);
+  expect((await api('/campo/trabajos', { quien: 'tec.a', cuerpo: trabajo({
+    cliente_id: existente.id, vehiculo_id: vehiculo, imei: '863829070000001', sim: '8095559999', tipo_servicio_id: CAMBIO_EQUIPO,
+  }) })).estado).toBe(400);
+  expect(await contar("instalaciones WHERE aprobacion = 'Pendiente'")).toBe(0);
   const mantenimiento = await api('/campo/trabajos', { quien: 'tec.a', cuerpo: trabajo({ cliente_id: existente.id, vehiculo_id: vehiculo, imei: '863829070000001', tipo_servicio_id: MANTENIMIENTO }) });
   await api(`/aprobaciones/${mantenimiento.datos.id}/aprobar`, { cuerpo: { costo_tecnico: 500 } });
   expect(await contar('gps_asignaciones')).toBe(1);
@@ -145,7 +158,7 @@ test('aislamiento y validación: cada técnico ve lo suyo; solo admins aprueban;
   const otro = (await api('/clientes', { cuerpo: { nombre: 'Cliente Dos' } })).datos;
   const vehiculoOtro = (await api('/vehiculos', { cuerpo: { cliente_id: otro.id, placa: 'A000002' } })).datos;
   expect((await api('/campo/clientes?q=clien', { quien: 'tec.a' })).datos.map((c: { nombre: string }) => c.nombre)).toEqual(['Cliente Dos', 'Cliente Uno']);
-  expect((await api(`/campo/vehiculos?cliente_id=${otro.id}`, { quien: 'tec.a' })).datos).toEqual([{ id: vehiculoOtro.id, descripcion: 'Vehículo (A000002)', placa: 'A000002', tipo: 'Carro' }]);
+  expect((await api(`/campo/vehiculos?cliente_id=${otro.id}`, { quien: 'tec.a' })).datos).toEqual([{ id: vehiculoOtro.id, descripcion: 'Vehículo (A000002)', placa: 'A000002', tipo: 'Carro', imei: null, sim: null }]);
 
   expect((await api('/campo/trabajos', { quien: 'sin.ficha', cuerpo: trabajo({}) })).estado).toBe(403);
   expect((await api('/campo/trabajos', { quien: 'admin' })).estado).toBe(403);

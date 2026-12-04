@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Flashlight, FlashlightOff, Keyboard, SwitchCamera, X } from 'lucide-react';
+import { Camera, Flashlight, FlashlightOff, ImageUp, Keyboard, SwitchCamera, X } from 'lucide-react';
 import { imeiDeCodigo } from '../lib/escaner';
 import { GIROS_VIDEO, ajustarCamara, capacidadesDe, detectorNativo, leerConGiros, leerFoto, lectorZxing, type CapacidadesCamara } from '../lib/lectorCodigos';
 
@@ -16,9 +16,9 @@ type Estado = { tipo: 'iniciando' } | { tipo: 'escaneando' } | { tipo: 'leyendo_
 
 const mensajeCamara = (error: unknown) => {
   const nombre = error instanceof DOMException ? error.name : '';
-  if (nombre === 'NotAllowedError') return 'El teléfono no dio permiso para la cámara. Usa «Tomar foto» o actívalo en los ajustes del navegador.';
-  if (nombre === 'NotFoundError') return 'No se encontró ninguna cámara. Usa «Tomar foto» o escribe el número.';
-  return 'No se pudo abrir la cámara aquí. Usa «Tomar foto» o escribe el número.';
+  if (nombre === 'NotAllowedError') return 'El teléfono no dio permiso para la cámara. Usa «Tomar foto» o «Subir foto», o actívalo en los ajustes del navegador.';
+  if (nombre === 'NotFoundError') return 'No se encontró ninguna cámara. Usa «Subir foto» o escribe el número.';
+  return 'No se pudo abrir la cámara aquí. Usa «Tomar foto», «Subir foto» o escribe el número.';
 };
 
 // Escáner a pantalla completa, como la cámara del teléfono: vídeo en alta resolución con enfoque continuo,
@@ -27,6 +27,7 @@ const mensajeCamara = (error: unknown) => {
 const EscanerCodigo: React.FC<Props> = ({ titulo = 'Escanear IMEI', onLeido, onCerrar }) => {
   const video = useRef<HTMLVideoElement>(null);
   const foto = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
   const pista = useRef<MediaStreamTrack | null>(null);
   const terminado = useRef(false);
   const [estado, setEstado] = useState<Estado>({ tipo: 'iniciando' });
@@ -170,7 +171,7 @@ const EscanerCodigo: React.FC<Props> = ({ titulo = 'Escanear IMEI', onLeido, onC
     try {
       const textos = await leerFoto(archivo);
       if (textos.some(procesar)) return;
-      if (!textos.length) setAviso('No se encontró el código en la foto. Tómala más cerca, con buena luz y con el código derecho.');
+      if (!textos.length) setAviso('No se encontró el código en la foto. Usa una foto más cerca, con buena luz y con el código derecho.');
     } catch {
       setAviso('No se pudo leer la foto. Prueba otra vez o escribe el número.');
     }
@@ -213,12 +214,17 @@ const EscanerCodigo: React.FC<Props> = ({ titulo = 'Escanear IMEI', onLeido, onC
           {camaras.length > 1 && (
             <button type="button" className="escaner-boton" onClick={cambiarCamara}><SwitchCamera size={20} /> Cambiar cámara</button>
           )}
-          <button type="button" className="escaner-boton escaner-principal" onClick={() => foto.current?.click()} disabled={estado.tipo === 'leyendo_foto'}>
+          <button type="button" className="escaner-boton escaner-principal escaner-mitad" onClick={() => foto.current?.click()} disabled={estado.tipo === 'leyendo_foto'}>
             <Camera size={20} /> Tomar foto
+          </button>
+          <button type="button" className="escaner-boton escaner-principal escaner-mitad" onClick={() => galeria.current?.click()} disabled={estado.tipo === 'leyendo_foto'}>
+            <ImageUp size={20} /> Subir foto
           </button>
           <button type="button" className="escaner-boton escaner-ancho" onClick={onCerrar}><Keyboard size={20} /> Escribir a mano</button>
         </div>
         <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={e => void alElegirFoto(e)} data-testid="foto-escaner" />
+        {/* Sin capture: abre la galería (o los archivos en la PC) para leer el código de una foto ya tomada. */}
+        <input ref={galeria} type="file" accept="image/*" hidden onChange={e => void alElegirFoto(e)} data-testid="galeria-escaner" />
       </div>
     </div>,
     document.body,

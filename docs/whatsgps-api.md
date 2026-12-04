@@ -26,6 +26,22 @@ La app usa el API del **portal web**, documentado por el proyecto público
 | Detalle y vencimientos | `GET device-service/car/deviceDetail?carId=<id>`: `serviceTime` = «Expiry time» (plataforma) del Device List; `customExpireTime` = «User Expiration Time» (usuario); además `carNo`, `simNo`, `machineName` |
 | Historial | `location-service/position/queryHistory` existe pero responde 500 con los parámetros del manual: **no se usa**; la comprobación compara con la posición actual |
 
+**Subcuentas (exploración de solo lectura del 2026-12-04):**
+- `getMonitorCars` con `subFlag: 1` devuelve hoy **524 equipos** (el Device List del 2026-11-18 tenía 443) en un solo
+  grupo (`carGroupId`). Cada equipo trae `entId`: la cuenta («empresa») dueña. Hay **154 cuentas**: la principal
+  (127 equipos, `entId` = el de la sesión) y **153 subcuentas** (116 con 1 equipo, 16 con 2–3, 12 con 4–10 y 9 con más de 10;
+  la mayor tiene 39).
+- Por equipo también vienen `carNO` (placa, 513 equipos), `simNO` (439), `iccid` (175), `machineName`, `machineType`,
+  `serviceState`, `customExpireTime` y `customInfoList` (18 campos personalizados `{ id, value }`, sin la etiqueta;
+  las definiciones de los campos no se encontraron).
+- **No se encontró cómo obtener el nombre o los datos de cada subcuenta.** La sesión (`user/login` y
+  `user/getUserInfo`, `userType: 1` = agente) trae `userId`, `entId`, `userName`, `nickName`, `deptId`, pero solo de la
+  cuenta propia. `deviceDetail` no trae dueño (`driverName`/`driverTel` no vienen). Se probaron ~25 rutas habituales de
+  solo lectura (`user-service/user/*`, `user-service/ent/*`, `device-service/structure/*`): todas 404. El JavaScript del
+  portal bloquea descargas automáticas (403) y hass-whatsgps no documenta rutas de cuentas.
+- Para seguir: ver en el navegador (herramientas de desarrollador → Red) qué petición hace el portal al abrir la lista de
+  clientes/subcuentas, o pedir al proveedor el Open API oficial. Con esa ruta se podría unir cada `entId` con un cliente.
+
 Horas en milisegundos UTC; `lat/lon` y `latc/lonc` coinciden fuera de China. Las constantes del portal van en
 `WHATSGPS_APP_ID`, `WHATSGPS_APP_KEY`, `WHATSGPS_APP_VERSION` y `WHATSGPS_CLIENT_TYPE` (no se versionan):
 si WhatsGPS las cambia, la app responde «WhatsGPS rechazó la aplicación» y hay que actualizarlas. No es un API

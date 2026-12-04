@@ -6,6 +6,8 @@ import InicioTecnico from '../pantallas/InicioTecnico';
 import CampoImei from '../components/CampoImei';
 import { ContextoSesion } from '../lib/sesion';
 
+// La lectura de la foto (createImageBitmap/ZXing) no existe en jsdom: se simula con el texto de una etiqueta real.
+vi.mock('../lib/lectorCodigos', async original => ({ ...(await original<typeof import('../lib/lectorCodigos')>()), leerFoto: vi.fn(async () => [']C1354778346616371']) }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() }, Toaster: () => null }));
 
 const tecnico = { id: 5, nombre: 'Pedro Técnico', usuario: 'pedro', correo: null, rol: 'tecnico' as const, tecnico_id: 2 };
@@ -55,4 +57,15 @@ test('campo IMEI: el botón de cámara abre el escáner y sin cámara permite es
   expect(await screen.findByText(/No se pudo abrir la cámara aquí/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Escribir a mano' }));
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Escanear IMEI' })).not.toBeInTheDocument());
+});
+
+test('escáner: «Subir foto» lee el código de una imagen de la galería y rellena el IMEI', async () => {
+  const cambio = vi.fn();
+  render(<CampoImei id="imei" value="" onChange={cambio} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Escanear IMEI con la cámara' }));
+  expect(await screen.findByRole('button', { name: /Subir foto/ })).toBeInTheDocument();
+  const galeria = screen.getByTestId('galeria-escaner');
+  expect(galeria).not.toHaveAttribute('capture');
+  fireEvent.change(galeria, { target: { files: [new File([new Uint8Array([1])], 'etiqueta.jpg', { type: 'image/jpeg' })] } });
+  await waitFor(() => expect(cambio).toHaveBeenCalledWith('354778346616371'));
 });
