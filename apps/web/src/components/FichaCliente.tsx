@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Camera, Car, Cpu, Mail, Phone, Satellite, StickyNote, Wrench, IdCard } from 'lucide-react';
+import { Camera, Car, Cpu, Mail, Pencil, Phone, Satellite, StickyNote, Wrench, IdCard } from 'lucide-react';
 import { fechaEnRD, type FichaCliente as Ficha } from '@easyway/shared';
 import EstadoGps from './EstadoGps';
 import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleVencimiento } from '../lib/filtrosEquipos';
-import { describirVehiculo, rutaVehiculo } from '../lib/vehiculoEquipo';
+import { describirVehiculo, rutaGps, rutaSim, rutaVehiculo } from '../lib/vehiculoEquipo';
 import { formatearFecha, formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 
 /** Clase de color para una fecha de vencimiento: rojo vencido, amarillo este mes. */
@@ -16,7 +16,7 @@ function claseVencimiento(fecha: string | null, hoy: string) {
 }
 
 // Todo lo de un cliente en un solo lugar: contacto, vehículos y, de cada uno, el GPS, la SIM y su último trabajo.
-const FichaCliente: React.FC<{ clienteId: number }> = ({ clienteId }) => {
+const FichaCliente: React.FC<{ clienteId: number; onEditar?: () => void }> = ({ clienteId, onEditar }) => {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [error, setError] = useState('');
   const estados = useEstadosGps();
@@ -42,6 +42,11 @@ const FichaCliente: React.FC<{ clienteId: number }> = ({ clienteId }) => {
 
   return (
     <div className="ficha-cliente">
+      {onEditar && (
+        <div className="ficha-acciones">
+          <button type="button" className="btn-secondary" onClick={onEditar}><Pencil size={16} /> Editar datos del cliente</button>
+        </div>
+      )}
       <section className="ficha-contacto">
         <div className="ficha-contacto-datos">
           {cliente.tipo === 'Empresa' && <span className="status-tag status-gray">Empresa</span>}
@@ -76,7 +81,7 @@ const FichaCliente: React.FC<{ clienteId: number }> = ({ clienteId }) => {
                   <span className="ficha-equipo-titulo"><Satellite size={15} aria-hidden="true" /> GPS</span>
                   {v.gps ? (
                     <>
-                      <span className="ficha-equipo-numero">{v.gps.imei}{v.gps.modelo ? ` · ${v.gps.modelo}` : ''}</span>
+                      <span className="ficha-equipo-numero"><Link href={rutaGps(v.gps.imei)} className="equipo-enlace">{v.gps.imei}</Link>{v.gps.modelo ? ` · ${v.gps.modelo}` : ''}</span>
                       <span className="vehicle-tags">
                         <span className={`status-tag ${claseVencimiento(v.gps.fecha_vencimiento, hoy)}`}>Vence: {formatearVencimiento(v.gps.fecha_vencimiento)}</span>
                         <EstadoGps imei={v.gps.imei} estados={estados} />
@@ -88,7 +93,7 @@ const FichaCliente: React.FC<{ clienteId: number }> = ({ clienteId }) => {
                   <span className="ficha-equipo-titulo"><Cpu size={15} aria-hidden="true" /> Simcard</span>
                   {v.simcard ? (
                     <>
-                      <span className="ficha-equipo-numero">{v.simcard.numero}</span>
+                      <span className="ficha-equipo-numero"><Link href={rutaSim(v.simcard.numero)} className="equipo-enlace">{v.simcard.numero}</Link></span>
                       <span className="vehicle-tags">
                         <span className={`status-tag ${claseVencimiento(v.simcard.fecha_vencimiento, hoy)}`}>Vence: {formatearVencimiento(v.simcard.fecha_vencimiento)}</span>
                       </span>

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { esquemaVehiculo, type VehiculoFila } from '@easyway/shared';
 import type { BaseDatos } from '../db/cliente';
-import { clientes, gps, gpsAsignaciones, vehiculoImagenes, vehiculos } from '../db/esquema';
+import { clientes, gps, gpsAsignaciones, simcardAsignaciones, simcards, vehiculoImagenes, vehiculos } from '../db/esquema';
 import type { Entorno } from '../auth/middleware';
 import { leerId } from '../http/erroresBd';
 import { ErrorHttp, leerJson } from '../http/validacion';
@@ -18,8 +18,10 @@ export function crearRutasVehiculos(bd: BaseDatos, reloj: () => Date, almacen: A
     if (!filas.length) return [];
     const ids = filas.map(f => f.vehiculo.id);
     const [activos, conteos] = await Promise.all([
-      bd.select({ vehiculo_id: gpsAsignaciones.vehiculo_id, id: gps.id, imei: gps.imei, modelo: gps.modelo })
+      bd.select({ vehiculo_id: gpsAsignaciones.vehiculo_id, id: gps.id, imei: gps.imei, modelo: gps.modelo, sim: simcards.numero })
         .from(gpsAsignaciones).innerJoin(gps, eq(gps.id, gpsAsignaciones.gps_id))
+        .leftJoin(simcardAsignaciones, and(eq(simcardAsignaciones.gps_id, gps.id), isNull(simcardAsignaciones.fecha_fin)))
+        .leftJoin(simcards, eq(simcards.id, simcardAsignaciones.simcard_id))
         .where(and(inArray(gpsAsignaciones.vehiculo_id, ids), isNull(gpsAsignaciones.fecha_fin))),
       bd.select({ vehiculo_id: vehiculoImagenes.vehiculo_id, total: sql<number>`count(*)`.mapWith(Number) }).from(vehiculoImagenes)
         .where(inArray(vehiculoImagenes.vehiculo_id, ids)).groupBy(vehiculoImagenes.vehiculo_id),
@@ -41,7 +43,7 @@ export function crearRutasVehiculos(bd: BaseDatos, reloj: () => Date, almacen: A
       const activo = gpsActivos.get(vehiculo.id);
       return {
         ...vehiculo, cliente_nombre, created_at: vehiculo.created_at.toISOString(),
-        gps: activo ? { id: activo.id, imei: activo.imei, modelo: activo.modelo } : null,
+        gps: activo ? { id: activo.id, imei: activo.imei, modelo: activo.modelo, sim: activo.sim } : null,
         imagenes: totalFotos.get(vehiculo.id) ?? 0,
         miniatura,
       };

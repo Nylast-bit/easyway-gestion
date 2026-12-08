@@ -11,6 +11,7 @@ import { consultaDe, filtroInicial, type Filtro } from '../lib/filtrosInstalacio
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import { useSesion } from '../lib/sesion';
 import Paginacion from '../components/Paginacion';
+import { EnlaceGps, EnlaceSim } from '../components/EnlacesEquipo';
 import { usePaginado } from '../lib/paginado';
 
 // Función helper para asignar colores a los estados de instalación
@@ -134,8 +135,8 @@ const Installations: React.FC = () => {
               <div className="vehicle-tags" style={{ marginTop: '0.5rem' }}>
                 {/* Etiqueta de Estado con color */}
                 <span className={`status-tag ${getInstStatusClass(i.estado)}`}>{i.estado}</span>
-                <span className="vehicle-tag">GPS: {i.gps_imei}</span>
-                {i.simcard_numero && <span className="vehicle-tag">SIM: {i.simcard_numero}</span>}
+                <EnlaceGps imei={i.gps_imei} />
+                {i.simcard_numero && <EnlaceSim numero={i.simcard_numero} />}
                 <span className="vehicle-tag">Técnico: {i.tecnico_nombre || 'N/A'}</span>
               </div>
               {i.notas && <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '0.5rem' }}><strong>Notas:</strong> {i.notas}</p>}

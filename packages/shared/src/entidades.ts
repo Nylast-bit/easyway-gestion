@@ -103,7 +103,7 @@ export interface VehiculoFila {
   id: number; cliente_id: number; cliente_nombre: string;
   marca: string | null; modelo: string | null; año: number | null;
   placa: string | null; chasis: string | null; color: string | null; tipo: TipoVehiculo;
-  gps: { id: number; imei: string; modelo: string | null } | null;
+  gps: { id: number; imei: string; modelo: string | null; sim: string | null } | null;
   imagenes: number; miniatura: string | null; created_at: string;
 }
 

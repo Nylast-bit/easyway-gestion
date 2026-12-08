@@ -1434,3 +1434,9 @@ body {
 .grosor-grueso span { width: 14px; height: 14px; }
 .campo-elegido > .login-enlace { flex: none; white-space: nowrap; }
 .escaner-principal.escaner-mitad { grid-column: auto; font-size: 1rem; }
+
+/* Etiquetas de GPS y SIM que llevan a su pantalla */
+a.etiqueta-enlace { text-decoration: none; cursor: pointer; }
+a.etiqueta-enlace:hover { text-decoration: underline; filter: brightness(0.95); }
+.ficha-acciones { display: flex; justify-content: flex-end; }
+.ficha-acciones .btn-secondary { display: inline-flex; align-items: center; gap: 0.4rem; }

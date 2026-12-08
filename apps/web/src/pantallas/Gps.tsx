@@ -12,6 +12,8 @@ import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
 import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import { EnlaceSim } from '../components/EnlacesEquipo';
+import { parametroDeEnlace } from '../lib/vehiculoEquipo';
 import { usePaginado } from '../lib/paginado';
 
 const getStatusClass = (status: string) => {
@@ -43,7 +45,14 @@ const Gps: React.FC = () => {
     catch (error) { toast.error(mensajeError(error, 'Error al cargar GPS')); }
   };
 
-  useEffect(() => { fetchGps(); }, []);
+  // Llegada por enlace (?imei=…) desde otra pantalla: se muestra solo ese GPS.
+  const [porEnlace, setPorEnlace] = useState<string | null>(null);
+  useEffect(() => {
+    const imei = parametroDeEnlace('imei');
+    if (imei) { setPorEnlace(imei); setFiltro({ ...filtroEquiposInicial, texto: imei }); }
+    fetchGps();
+  }, []);
+  const verTodos = () => { setPorEnlace(null); setFiltro(filtroEquiposInicial); window.history.replaceState(null, '', '/gps'); };
 
   const handleOpenAdd = () => { setEditingItem(null); setIsDrawerOpen(true); };
   const handleOpenEdit = (g: GpsFila) => { setEditingItem(g); setIsDrawerOpen(true); };
@@ -89,6 +98,11 @@ const Gps: React.FC = () => {
         buscar="Buscar por IMEI, modelo, SIM, placa o cliente..." total={filtered.length} totalSinFiltros={gpsList.length}
         vencimientos={vencimientos} conPlataforma={estados !== null} />
 
+      {porEnlace && (
+        <p className="aviso-campo aviso-filtro">Mostrando el GPS {porEnlace}.{' '}
+          <button type="button" className="login-enlace" onClick={verTodos}>Ver todos los GPS</button></p>
+      )}
+
       <div className="entity-list">
         {filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: '#6b7280' }}>
@@ -102,8 +116,9 @@ const Gps: React.FC = () => {
                 <div className="avatar"><Satellite size={18} /></div>
                 <div className="entity-details">
                   <h3>IMEI: {g.imei}</h3>
-                  <p>Modelo: {g.modelo || 'N/A'} | Vence: {formatearVencimiento(g.fecha_vencimiento)}{g.simcard ? ` | SIM: ${g.simcard.numero}` : ''}</p>
+                  <p>Modelo: {g.modelo || 'N/A'} | Vence: {formatearVencimiento(g.fecha_vencimiento)}</p>
                   <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
+                    {g.simcard && <EnlaceSim numero={g.simcard.numero} />}
                     <span className={`status-tag ${getStatusClass(g.estado)}`}>{g.estado}</span>
                     <EstadoGps imei={g.imei} estados={estados} />
                   </div>

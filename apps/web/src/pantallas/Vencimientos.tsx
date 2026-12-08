@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { rutaGps, rutaSim } from '../lib/vehiculoEquipo';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Cpu, Pencil, Receipt, Satellite } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -92,7 +94,9 @@ const Vencimientos: React.FC = () => {
               <div className="entity-info">
                 <div className="avatar"><Icono size={18} /></div>
                 <div className="entity-details">
-                  <h3>{nombres[fila.tipo]} · {fila.identificador}</h3>
+                  <h3>{nombres[fila.tipo]} · {fila.tipo === 'gps' || fila.tipo === 'simcard'
+                    ? <Link href={fila.tipo === 'gps' ? rutaGps(fila.identificador) : rutaSim(fila.identificador)} className="equipo-enlace">{fila.identificador}</Link>
+                    : fila.identificador}</h3>
                   <p>{fila.vehiculo ? `${fila.vehiculo.cliente_nombre} · ${fila.vehiculo.descripcion}` : 'Sin vehículo asignado'}</p>
                 </div>
               </div>

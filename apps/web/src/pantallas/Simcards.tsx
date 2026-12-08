@@ -12,6 +12,8 @@ import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
 import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import { EnlaceGps } from '../components/EnlacesEquipo';
+import { parametroDeEnlace } from '../lib/vehiculoEquipo';
 import { usePaginado } from '../lib/paginado';
 
 const getStatusClass = (status: string) => {
@@ -42,7 +44,14 @@ const Simcards: React.FC = () => {
     catch (error) { toast.error(mensajeError(error, 'Error al cargar simcards')); }
   };
 
-  useEffect(() => { fetchSimcards(); }, []);
+  // Llegada por enlace (?sim=…) desde otra pantalla: se muestra solo esa SIM.
+  const [porEnlace, setPorEnlace] = useState<string | null>(null);
+  useEffect(() => {
+    const sim = parametroDeEnlace('sim');
+    if (sim) { setPorEnlace(sim); setFiltro({ ...filtroEquiposInicial, texto: sim }); }
+    fetchSimcards();
+  }, []);
+  const verTodas = () => { setPorEnlace(null); setFiltro(filtroEquiposInicial); window.history.replaceState(null, '', '/simcards'); };
 
   const handleOpenAdd = () => { setEditingItem(null); setIsDrawerOpen(true); };
   const handleOpenEdit = (s: SimcardFila) => { setEditingItem(s); setIsDrawerOpen(true); };
@@ -89,6 +98,11 @@ const Simcards: React.FC = () => {
         buscar="Buscar por número, IMEI, placa o cliente..." total={filtered.length} totalSinFiltros={simcards.length}
         vencimientos={vencimientos} conPlataforma={estados !== null} />
 
+      {porEnlace && (
+        <p className="aviso-campo aviso-filtro">Mostrando la simcard {porEnlace}.{' '}
+          <button type="button" className="login-enlace" onClick={verTodas}>Ver todas las simcards</button></p>
+      )}
+
       <div className="entity-list">
         {filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: '#6b7280' }}>
@@ -102,8 +116,9 @@ const Simcards: React.FC = () => {
                 <div className="avatar"><Cpu size={18} /></div>
                 <div className="entity-details">
                   <h3>{s.numero}</h3>
-                  <p>Vence: {formatearVencimiento(s.fecha_vencimiento)}{s.gps ? ` | GPS: ${s.gps.imei}` : ''}</p>
+                  <p>Vence: {formatearVencimiento(s.fecha_vencimiento)}</p>
                   <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
+                    {s.gps && <EnlaceGps imei={s.gps.imei} />}
                     <span className={`status-tag ${getStatusClass(s.estado)}`}>{s.estado}</span>
                     {s.gps && <EstadoGps imei={s.gps.imei} estados={estados} prefijo="GPS" />}
                   </div>

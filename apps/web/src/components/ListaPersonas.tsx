@@ -31,6 +31,14 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
   const esCliente = ruta === '/clientes';
   const [ficha, setFicha] = useState<Persona | null>(null);
   const [pedido, setPedido] = useState<number | null>(null);
+  // Edición abierta desde la ficha: al guardar o cerrar se vuelve a la ficha (con los datos nuevos).
+  const [volverAFicha, setVolverAFicha] = useState(false);
+  const editarDesdeFicha = () => { if (!ficha) return; setVolverAFicha(true); setFicha(null); abrir(ficha); };
+  const cerrarEdicion = (actualizada?: Persona) => {
+    setCajonAbierto(false);
+    if (volverAFicha && editando) setFicha(actualizada ?? editando);
+    setVolverAFicha(false);
+  };
 
   const cargar = useCallback(async () => {
     try { setPersonas(await solicitarApi<Persona[]>(ruta)); }
@@ -67,10 +75,11 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
 
   const guardar = async (datos: DatosFormularioPersona) => {
     try {
-      if (editando) await solicitarApi(`${ruta}/${editando.id}`, { metodo: 'PUT', cuerpo: datos });
-      else await solicitarApi(ruta, { cuerpo: datos });
+      const guardada = editando
+        ? await solicitarApi<Persona>(`${ruta}/${editando.id}`, { metodo: 'PUT', cuerpo: datos })
+        : await solicitarApi<Persona>(ruta, { cuerpo: datos });
       toast.success(editando ? `${singular} actualizado` : `${singular} agregado`);
-      setCajonAbierto(false);
+      cerrarEdicion(guardada);
       void cargar();
     } catch (error) { toast.error(mensajeError(error, 'No se pudo guardar')); }
   };
@@ -134,7 +143,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
       </div>
       <Paginacion paginado={pagina} />
 
-      <Drawer isOpen={cajonAbierto} onClose={() => setCajonAbierto(false)} title={editando ? `Editar ${singular}` : `Nuevo ${singular}`}>
+      <Drawer isOpen={cajonAbierto} onClose={() => cerrarEdicion()} title={editando ? `Editar ${singular}` : `Nuevo ${singular}`}>
         <EntityForm
           key={editando?.id ?? 'nuevo'}
           etiqueta={singular}
@@ -145,7 +154,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
       </Drawer>
 
       <Drawer ancho="amplio" isOpen={ficha !== null} onClose={cerrarFicha} title={ficha ? `Ficha de ${ficha.nombre}` : ''}>
-        {ficha && <FichaCliente key={ficha.id} clienteId={ficha.id} />}
+        {ficha && <FichaCliente key={`${ficha.id}-${ficha.nombre}`} clienteId={ficha.id} onEditar={editarDesdeFicha} />}
       </Drawer>
     </div>
   );

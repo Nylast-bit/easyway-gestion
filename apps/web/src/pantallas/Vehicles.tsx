@@ -11,6 +11,7 @@ import EstadoGps from '../components/EstadoGps';
 import { useEstadosGps } from '../lib/estadosGps';
 import { mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import { EnlaceGps, EnlaceSim } from '../components/EnlacesEquipo';
 import { usePaginado } from '../lib/paginado';
 
 const Vehicles: React.FC = () => {
@@ -133,7 +134,8 @@ const Vehicles: React.FC = () => {
                   <div className="vehicle-tags">
                     {v.placa && <span className="vehicle-tag">Placa: {v.placa}</span>}
                     <span className="vehicle-tag">Color: {v.color || 'N/A'}</span>
-                    {v.gps && <span className="vehicle-tag">GPS: {v.gps.imei}</span>}
+                    {v.gps && <EnlaceGps imei={v.gps.imei} />}
+                    {v.gps?.sim && <EnlaceSim numero={v.gps.sim} />}
                     <EstadoGps imei={v.gps?.imei} estados={estados} />
                   </div>
                 </div>

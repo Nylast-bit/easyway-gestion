@@ -69,7 +69,7 @@ test('simcards: filtros con contador, atajos de vencimiento, vehículo y cliente
 
   fireEvent.click(screen.getByRole('button', { name: 'Ver historial' }));
   const ventana = await screen.findByRole('dialog', { name: 'Historial de 8091110002' });
-  expect(await within(ventana).findByText('GPS 863829070755440 · FMB920')).toBeInTheDocument();
+  expect(await within(ventana).findByRole('link', { name: '863829070755440' })).toHaveAttribute('href', '/gps?imei=863829070755440');
   expect(within(ventana).getByText('Lo tiene ahora')).toBeInTheDocument();
   expect(within(ventana).getByText(/Transporte Caribe/)).toBeInTheDocument();
 
@@ -107,4 +107,22 @@ test('galería: no dice 0/5 mientras carga y no cuenta las fotos de trabajos de 
   ]));
   expect(await screen.findByText('Fotos del vehículo — 1/5')).toBeInTheDocument();
   expect(screen.getByText('1 foto viene de trabajos de campo y no cuentan en el límite de 5.')).toBeInTheDocument();
+});
+
+test('enlaces: ?imei=… en GPS muestra solo ese equipo y las etiquetas llevan a GPS y Simcards', async () => {
+  const { default: Gps } = await import('../pantallas/Gps');
+  window.history.replaceState(null, '', '/gps?imei=863829070755440');
+  simularApi({
+    '/api/gps': () => Response.json([
+      { id: 11, imei: '863829070755440', modelo: null, estado: 'Instalado', created_at: '', fecha_vencimiento: null, simcard: { id: 5, numero: '8091802704' }, vehiculo: null },
+      { id: 12, imei: '863829070755441', modelo: null, estado: 'Disponible', created_at: '', fecha_vencimiento: null, simcard: null, vehiculo: null },
+    ]),
+  });
+  render(<Gps />);
+  expect(await screen.findByText('1 de 2 GPS')).toBeInTheDocument();
+  expect(screen.getByText(/Mostrando el GPS 863829070755440/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'SIM: 8091802704' })).toHaveAttribute('href', '/simcards?sim=8091802704');
+  fireEvent.click(screen.getByRole('button', { name: 'Ver todos los GPS' }));
+  expect(screen.getByText('2 GPS')).toBeInTheDocument();
+  window.history.replaceState(null, '', '/');
 });
