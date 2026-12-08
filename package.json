@@ -29,7 +29,9 @@
     "db:crear-admin": "tsx scripts/db/crear-admin.ts",
     "test:capturas": "playwright test --project=capturas",
     "storage:verificar": "tsx apps/api/src/verificar-storage.ts",
-    "whatsgps:verificar": "tsx apps/api/src/verificar-whatsgps.ts"
+    "whatsgps:verificar": "tsx apps/api/src/verificar-whatsgps.ts",
+    "whatsgps:cruce": "tsx scripts/whatsgps/cruce.ts",
+    "whatsgps:cargar": "tsx scripts/whatsgps/cargar.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

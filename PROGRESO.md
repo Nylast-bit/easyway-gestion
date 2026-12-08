@@ -195,6 +195,14 @@ Fases 5 → 6 → 7 → 8; la fase 4 (Docker) queda al final. Decisiones de nego
 - [x] Registrar: IMEI y SIM del vehículo registrado se rellenan solos y solo se cambian según el tipo de servicio (también validado en la API).
 - [x] Editor de fotos al registrar un trabajo: lápiz, flecha, círculo, cuadrado, colores y grosor.
 - [ ] Probar el editor de fotos y el autollenado en teléfonos reales.
+- [x] Cruce con WhatsGPS (`whatsgps:cruce`) y carga de la cuenta principal (`whatsgps:cargar`): 28 clientes con vehículo/GPS/SIM/instalación (técnico «Por verificar»), 87 GPS de inventario y 2 dañados; respaldo previo en `backups/`.
+- [ ] Completar `backups/whatsgps/subcuentas-por-completar.xlsx` (178 equipos, 98 subcuentas) y cargarlo con `--desde-csv`.
+- [ ] Renombrar o reasignar el técnico «Por verificar» cuando se sepa quién instaló.
+- [x] Corregidos 2 IMEI mal escritos (869671087291687→869671078291687 sin duplicado; 869022030945682→868022030945682).
+- [x] Ensayo del reinicio en copia local (`scripts/whatsgps/reiniciar.ts` + `revision.ts`): 524 GPS, 0 diferencias con WhatsGPS; revisión en `backups/whatsgps/revision-reinicio.xlsx`.
+- [x] Segundo ensayo con las decisiones del 2026-12-07: clientes de la plataforma anterior conservados (141 GPS, 69 clientes) y etiqueta «Plataforma anterior · sin estado» en la app.
+- [x] Reinicio aplicado en Supabase el 2026-12-08 (calculado en copia local y transferido en una transacción): 665 GPS (524 WhatsGPS + 141 plataforma anterior), 256 clientes, 577 vehículos; 0 diferencias con WhatsGPS. Respaldo previo `backups/supabase-*-antes-reinicio-20261208-0823.dump`.
+- [ ] Asignar dueño a los 68 vehículos de «Por identificar · subcuenta N» y nombre real del técnico «Por verificar».
 - [x] Decidido (2026-12-01): la API y las tablas de cobros se conservan ocultas, sin pantallas.
 - [ ] Commit.
 

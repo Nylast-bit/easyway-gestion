@@ -114,7 +114,7 @@ const PanelUbicacion: React.FC<{ vehiculo: VehiculoFila }> = ({ vehiculo }) => {
         {!vehiculo.gps ? <p className="cuenta-ayuda">Este vehículo no tiene un GPS instalado.</p>
           : error ? <p className="aviso-campo aviso-error"><TriangleAlert size={16} /> {error}</p>
           : !ubicacion ? <p className="cuenta-ayuda">Consultando WhatsGPS…</p>
-          : !equipo ? <p className="aviso-campo aviso-error"><TriangleAlert size={16} /> El IMEI {ubicacion.imei} no está en la cuenta de WhatsGPS.</p>
+          : !equipo ? <p className="aviso-campo"><TriangleAlert size={16} /> El GPS {ubicacion.imei} es de la plataforma anterior: no está en WhatsGPS, por eso no se puede ver su ubicación ni validar si está en línea.</p>
           : (
             <>
               <div className="vehicle-tags">

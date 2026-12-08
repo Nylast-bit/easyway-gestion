@@ -186,7 +186,7 @@ test('tarjetas de Vehículos, GPS y Simcards muestran el estado en WhatsGPS', as
   const gps = render(<Gps />);
   expect(await screen.findByText('Sin señal · hace 5 h')).toHaveClass('status-yellow');
   expect(screen.getByText('Sin señal · hace 10 días')).toHaveClass('status-red');
-  expect(screen.getByText('No está en WhatsGPS', { selector: 'span' })).toHaveClass('status-red');
+  expect(screen.getByText('Plataforma anterior · sin estado', { selector: 'span' })).toHaveClass('status-gray');
   gps.unmount();
 
   render(<Simcards />);

@@ -42,6 +42,20 @@ La app usa el API del **portal web**, documentado por el proyecto público
 - Para seguir: ver en el navegador (herramientas de desarrollador → Red) qué petición hace el portal al abrir la lista de
   clientes/subcuentas, o pedir al proveedor el Open API oficial. Con esa ruta se podría unir cada `entId` con un cliente.
 
+**Carga desde WhatsGPS (2026-12-04):** `npm run whatsgps:cruce [-- --detalle]` compara (solo lectura) y
+`npm run whatsgps:cargar -- …` carga lo que falta (simula salvo `--aplicar`; todo en una transacción, registro de
+lo creado en `backups/whatsgps/carga-*.json`, auditoría `importar_whatsgps`). Se cargaron los 117 de la cuenta
+principal: 28 clientes (nombre del equipo = cliente) con su vehículo, GPS, SIM e instalación del técnico «Por verificar»,
+87 GPS de inventario (Disponible) y 2 quemados (Dañado). Respaldo previo: `backups/supabase-antes-whatsgps-*.dump`.
+Los 178 de subcuentas están en `backups/whatsgps/subcuentas-por-completar.xlsx` (IMEI en la primera columna, columna «Cliente (llenar)» vacía; hoja «Por subcuenta» con los IMEI y vehículos de cada una; también en .csv); al
+completarlo: `npm run whatsgps:cargar -- --desde-csv <archivo .xlsx o .csv>` y luego con `--aplicar`.
+
+**Reinicio desde WhatsGPS (ensayo 2026-12-07):** `REINICIO_URL=… npx tsx scripts/whatsgps/reiniciar.ts [--aplicar]`
+deja la base solo con los GPS de la plataforma (una transacción; se niega a usar Supabase sin `--produccion`).
+Usa `backups/whatsgps/decisiones.json` (dueños por IMEI, SIM en conflicto, clientes iguales) y el Excel de
+subcuentas; conserva usuarios, técnicos, tipos de servicio, auditoría y las instalaciones indicadas.
+`scripts/whatsgps/revision.ts` genera el Excel de revisión comparando la base real con la copia ensayada.
+
 Horas en milisegundos UTC; `lat/lon` y `latc/lonc` coinciden fuera de China. Las constantes del portal van en
 `WHATSGPS_APP_ID`, `WHATSGPS_APP_KEY`, `WHATSGPS_APP_VERSION` y `WHATSGPS_CLIENT_TYPE` (no se versionan):
 si WhatsGPS las cambia, la app responde «WhatsGPS rechazó la aplicación» y hay que actualizarlas. No es un API

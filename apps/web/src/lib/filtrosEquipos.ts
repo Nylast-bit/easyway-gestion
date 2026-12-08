@@ -18,7 +18,7 @@ export const etiquetasVencimiento: Record<FiltroVencimiento, string> = {
   mes: 'Vencen en un mes concreto', '30_dias': 'Vencen en 30 días', sin_fecha: 'Sin fecha de vencimiento',
 };
 export const etiquetasPlataforma: Record<FiltroPlataforma, string> = {
-  '': 'Todos', en_whatsgps: 'En WhatsGPS', en_linea: 'En línea', sin_senal: 'Sin señal', fuera: 'No está en WhatsGPS', sin_gps: 'Sin GPS',
+  '': 'Todos', en_whatsgps: 'En WhatsGPS', en_linea: 'En línea', sin_senal: 'Sin señal', fuera: 'Plataforma anterior (no está en WhatsGPS)', sin_gps: 'Sin GPS',
 };
 
 /** Suma días a una fecha YYYY-MM-DD. */
