@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Camera, Car, Cpu, Mail, Pencil, Phone, Satellite, StickyNote, Wrench, IdCard } from 'lucide-react';
 import { fechaEnRD, type FichaCliente as Ficha } from '@easyway/shared';
 import EstadoGps from './EstadoGps';
+import BotonCopiar from './BotonCopiar';
 import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleVencimiento } from '../lib/filtrosEquipos';
 import { describirVehiculo, rutaGps, rutaSim, rutaVehiculo } from '../lib/vehiculoEquipo';
@@ -50,7 +51,7 @@ const FichaCliente: React.FC<{ clienteId: number; onEditar?: () => void }> = ({ 
       <section className="ficha-contacto">
         <div className="ficha-contacto-datos">
           {cliente.tipo === 'Empresa' && <span className="status-tag status-gray">Empresa</span>}
-          <span><Phone size={15} aria-hidden="true" /> {cliente.telefono ? <a href={`tel:${cliente.telefono}`}>{cliente.telefono}</a> : 'Sin teléfono'}</span>
+          <span><Phone size={15} aria-hidden="true" /> {cliente.telefono ? <><a href={`tel:${cliente.telefono}`}>{cliente.telefono}</a> <BotonCopiar valor={cliente.telefono} que="teléfono" /></> : 'Sin teléfono'}</span>
           <span><Mail size={15} aria-hidden="true" /> {cliente.correo ? <a href={`mailto:${cliente.correo}`}>{cliente.correo}</a> : 'Sin correo'}</span>
           {cliente.documento && <span><IdCard size={15} aria-hidden="true" /> Cédula/RNC: {cliente.documento}</span>}
         </div>
@@ -81,7 +82,7 @@ const FichaCliente: React.FC<{ clienteId: number; onEditar?: () => void }> = ({ 
                   <span className="ficha-equipo-titulo"><Satellite size={15} aria-hidden="true" /> GPS</span>
                   {v.gps ? (
                     <>
-                      <span className="ficha-equipo-numero"><Link href={rutaGps(v.gps.imei)} className="equipo-enlace">{v.gps.imei}</Link>{v.gps.modelo ? ` · ${v.gps.modelo}` : ''}</span>
+                      <span className="ficha-equipo-numero"><Link href={rutaGps(v.gps.imei)} className="equipo-enlace">{v.gps.imei}</Link> <BotonCopiar valor={v.gps.imei} que="IMEI" />{v.gps.modelo ? ` · ${v.gps.modelo}` : ''}</span>
                       <span className="vehicle-tags">
                         <span className={`status-tag ${claseVencimiento(v.gps.fecha_vencimiento, hoy)}`}>Vence: {formatearVencimiento(v.gps.fecha_vencimiento)}</span>
                         <EstadoGps imei={v.gps.imei} estados={estados} />
@@ -93,7 +94,7 @@ const FichaCliente: React.FC<{ clienteId: number; onEditar?: () => void }> = ({ 
                   <span className="ficha-equipo-titulo"><Cpu size={15} aria-hidden="true" /> Simcard</span>
                   {v.simcard ? (
                     <>
-                      <span className="ficha-equipo-numero"><Link href={rutaSim(v.simcard.numero)} className="equipo-enlace">{v.simcard.numero}</Link></span>
+                      <span className="ficha-equipo-numero"><Link href={rutaSim(v.simcard.numero)} className="equipo-enlace">{v.simcard.numero}</Link> <BotonCopiar valor={v.simcard.numero} que="teléfono" /></span>
                       <span className="vehicle-tags">
                         <span className={`status-tag ${claseVencimiento(v.simcard.fecha_vencimiento, hoy)}`}>Vence: {formatearVencimiento(v.simcard.fecha_vencimiento)}</span>
                       </span>

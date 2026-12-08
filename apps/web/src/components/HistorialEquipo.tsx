@@ -3,6 +3,7 @@ import type { AsignacionHistorial, HistorialGps, PeriodoVehiculo } from '@easywa
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import Link from 'next/link';
 import VehiculoDeEquipo from './VehiculoDeEquipo';
+import BotonCopiar from './BotonCopiar';
 import { rutaGps, rutaSim } from '../lib/vehiculoEquipo';
 
 const Periodo: React.FC<{ inicio: string; fin: string | null; activo: string; cerrado: string }> = ({ inicio, fin, activo, cerrado }) => (
@@ -46,7 +47,7 @@ export const HistorialSimcard: React.FC<{ simcardId: number }> = ({ simcardId })
     <ol className="historial-bloques">
       {datos.map((a, i) => (
         <li key={`${a.gps.id}-${a.fecha_inicio}-${i}`} className={a.fecha_fin ? 'historial-bloque cerrado' : 'historial-bloque'}>
-          <h3>GPS <Link href={rutaGps(a.gps.imei)} className="equipo-enlace">{a.gps.imei}</Link>{a.gps.modelo ? ` · ${a.gps.modelo}` : ''}</h3>
+          <h3>GPS <Link href={rutaGps(a.gps.imei)} className="equipo-enlace">{a.gps.imei}</Link> <BotonCopiar valor={a.gps.imei} que="IMEI" />{a.gps.modelo ? ` · ${a.gps.modelo}` : ''}</h3>
           <Periodo inicio={a.fecha_inicio} fin={a.fecha_fin} activo="Asignación activa" cerrado="Retirada" />
           <h4>Vehículos y clientes en ese tiempo</h4>
           <ListaVehiculos periodos={a.vehiculos} vacio="El GPS no estuvo en ningún vehículo mientras tuvo esta SIM." />
@@ -73,7 +74,7 @@ export const HistorialDeGps: React.FC<{ gpsId: number }> = ({ gpsId }) => {
           <ul className="historial-lista">
             {datos.simcards.map((s, i) => (
               <li key={`${s.simcard.id}-${s.fecha_inicio}-${i}`} className={s.fecha_fin ? 'historial-item cerrado' : 'historial-item'}>
-                <strong>SIM <Link href={rutaSim(s.simcard.numero)} className="equipo-enlace">{s.simcard.numero}</Link></strong>
+                <strong>SIM <Link href={rutaSim(s.simcard.numero)} className="equipo-enlace">{s.simcard.numero}</Link> <BotonCopiar valor={s.simcard.numero} que="teléfono" /></strong>
                 <Periodo inicio={s.fecha_inicio} fin={s.fecha_fin} activo="Asignación activa" cerrado="Retirada" />
               </li>
             ))}

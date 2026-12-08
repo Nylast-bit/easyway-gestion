@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import type { VencimientoFila } from '@easyway/shared';
 import Drawer from '../components/Drawer';
 import Paginacion from '../components/Paginacion';
+import BotonCopiar from '../components/BotonCopiar';
 import { formatearDia, mensajeError, solicitarApi } from '../lib/api';
 import { usePaginado } from '../lib/paginado';
 
@@ -96,7 +97,8 @@ const Vencimientos: React.FC = () => {
                 <div className="entity-details">
                   <h3>{nombres[fila.tipo]} · {fila.tipo === 'gps' || fila.tipo === 'simcard'
                     ? <Link href={fila.tipo === 'gps' ? rutaGps(fila.identificador) : rutaSim(fila.identificador)} className="equipo-enlace">{fila.identificador}</Link>
-                    : fila.identificador}</h3>
+                    : fila.identificador}
+                    {fila.tipo !== 'servicio' && <> <BotonCopiar valor={fila.identificador} que={fila.tipo === 'gps' ? 'IMEI' : 'teléfono'} /></>}</h3>
                   <p>{fila.vehiculo ? `${fila.vehiculo.cliente_nombre} · ${fila.vehiculo.descripcion}` : 'Sin vehículo asignado'}</p>
                 </div>
               </div>

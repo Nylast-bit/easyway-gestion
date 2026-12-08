@@ -11,6 +11,7 @@ import { aFechaHoraLocal, desdeFechaHoraLocal, formatearDinero, formatearFecha, 
 import { useSesion } from '../lib/sesion';
 import { obtenerUbicacion, type LecturaUbicacion } from '../lib/ubicacion';
 import Paginacion from '../components/Paginacion';
+import BotonCopiar from '../components/BotonCopiar';
 import { usePaginado } from '../lib/paginado';
 import {
   aFotoBorrador, descartarBorrador, enviarBorrador, enviarPendientes, esFalloTransitorio, guardarBorrador, listarBorradores, nuevaClave,
@@ -251,7 +252,7 @@ const TrabajoCampo: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
               <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <div className="vehicle-title">{t.tipo} · {t.cliente_nombre}</div>
-                <div className="vehicle-owner">{t.vehiculo_descripcion} · IMEI {t.imei}{t.sim ? ` · SIM ${t.sim}` : ''}</div>
+                <div className="vehicle-owner">{t.vehiculo_descripcion} · IMEI {t.imei} <BotonCopiar valor={t.imei} que="IMEI" />{t.sim ? <> · SIM {t.sim} <BotonCopiar valor={t.sim} que="teléfono" /></> : ''}</div>
               </div>
               <span className={`status-tag ${claseAprobacion[t.aprobacion]}`} style={{ alignSelf: 'flex-start' }}>{t.aprobacion}</span>
             </div>

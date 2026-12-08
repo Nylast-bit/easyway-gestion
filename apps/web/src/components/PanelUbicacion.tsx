@@ -6,6 +6,7 @@ import {
 } from '@easyway/shared';
 import Link from 'next/link';
 import GaleriaFotos from './GaleriaFotos';
+import BotonCopiar from './BotonCopiar';
 import { rutaCliente, rutaGps, rutaSim } from '../lib/vehiculoEquipo';
 import { formatearFechaHora, formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 
@@ -100,8 +101,8 @@ const PanelUbicacion: React.FC<{ vehiculo: VehiculoFila }> = ({ vehiculo }) => {
           <strong>{descripcion}</strong>
           <span>Dueño: <Link href={rutaCliente(vehiculo.cliente_id)} className="equipo-enlace" title="Abrir la ficha del cliente">{vehiculo.cliente_nombre}</Link></span>
           {vehiculo.chasis && <span>Chasis: {vehiculo.chasis}</span>}
-          {vehiculo.gps && <span>GPS: <Link href={rutaGps(vehiculo.gps.imei)} className="equipo-enlace">{vehiculo.gps.imei}</Link></span>}
-          {vehiculo.gps && <span>SIM: {vehiculo.gps.sim ? <Link href={rutaSim(vehiculo.gps.sim)} className="equipo-enlace">{vehiculo.gps.sim}</Link> : 'sin simcard'}</span>}
+          {vehiculo.gps && <span>GPS: <Link href={rutaGps(vehiculo.gps.imei)} className="equipo-enlace">{vehiculo.gps.imei}</Link> <BotonCopiar valor={vehiculo.gps.imei} que="IMEI" /></span>}
+          {vehiculo.gps && <span>SIM: {vehiculo.gps.sim ? <><Link href={rutaSim(vehiculo.gps.sim)} className="equipo-enlace">{vehiculo.gps.sim}</Link> <BotonCopiar valor={vehiculo.gps.sim} que="teléfono" /></> : 'sin simcard'}</span>}
         </div>
       </div>
 

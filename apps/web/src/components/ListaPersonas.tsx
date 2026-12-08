@@ -5,6 +5,7 @@ import type { Cliente, Persona } from '@easyway/shared';
 import Drawer from './Drawer';
 import EntityForm, { type DatosFormularioPersona } from './EntityForm';
 import FichaCliente from './FichaCliente';
+import BotonCopiar from './BotonCopiar';
 import { mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from './Paginacion';
 import { usePaginado } from '../lib/paginado';
@@ -121,7 +122,7 @@ const ListaPersonas: React.FC<ListaPersonasProps> = ({ titulo, ruta, singular, i
                     {esCliente ? <button type="button" className="persona-nombre" onClick={() => setFicha(persona)}>{persona.nombre}</button> : persona.nombre}
                     {esCliente && (persona as Cliente).tipo === 'Empresa' && <span className="status-tag status-gray" style={{ marginLeft: '0.5rem' }}>Empresa</span>}
                   </h3>
-                  <p>📞 {persona.telefono || 'Sin teléfono'} | ✉️ {persona.correo || 'Sin correo'}</p>
+                  <p>📞 {persona.telefono || 'Sin teléfono'}{persona.telefono && <> <BotonCopiar valor={persona.telefono} que="teléfono" /></>} | ✉️ {persona.correo || 'Sin correo'}</p>
                 </div>
               </div>
               <div className="entity-actions">

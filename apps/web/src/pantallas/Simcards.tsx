@@ -12,6 +12,7 @@ import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
 import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import BotonCopiar from '../components/BotonCopiar';
 import { EnlaceGps } from '../components/EnlacesEquipo';
 import { parametroDeEnlace } from '../lib/vehiculoEquipo';
 import { usePaginado } from '../lib/paginado';
@@ -115,7 +116,7 @@ const Simcards: React.FC = () => {
               <div className="entity-info">
                 <div className="avatar"><Cpu size={18} /></div>
                 <div className="entity-details">
-                  <h3>{s.numero}</h3>
+                  <h3>{s.numero} <BotonCopiar valor={s.numero} que="teléfono" /></h3>
                   <p>Vence: {formatearVencimiento(s.fecha_vencimiento)}</p>
                   <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
                     {s.gps && <EnlaceGps imei={s.gps.imei} />}

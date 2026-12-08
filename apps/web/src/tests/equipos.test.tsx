@@ -126,3 +126,15 @@ test('enlaces: ?imei=… en GPS muestra solo ese equipo y las etiquetas llevan a
   expect(screen.getByText('2 GPS')).toBeInTheDocument();
   window.history.replaceState(null, '', '/');
 });
+
+test('copiar: cada IMEI y cada teléfono tiene su propio botón que copia solo ese valor', async () => {
+  const { default: BotonCopiar } = await import('../components/BotonCopiar');
+  const escribir = vi.fn(async () => {});
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribir }, configurable: true });
+  render(<><BotonCopiar valor="354778346587671" que="IMEI" /><BotonCopiar valor="8094914465" que="teléfono" /></>);
+  fireEvent.click(screen.getByRole('button', { name: 'Copiar IMEI 354778346587671' }));
+  await waitFor(() => expect(escribir).toHaveBeenCalledWith('354778346587671'));
+  fireEvent.click(screen.getByRole('button', { name: 'Copiar teléfono 8094914465' }));
+  await waitFor(() => expect(escribir).toHaveBeenLastCalledWith('8094914465'));
+  expect(escribir).toHaveBeenCalledTimes(2);
+});

@@ -12,6 +12,7 @@ import { useEstadosGps } from '../lib/estadosGps';
 import { cumpleFiltro, filtroEquiposInicial, resumenVencimientos, type EquipoFiltrable, type FiltroEquipos } from '../lib/filtrosEquipos';
 import { formatearVencimiento, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import BotonCopiar from '../components/BotonCopiar';
 import { EnlaceSim } from '../components/EnlacesEquipo';
 import { parametroDeEnlace } from '../lib/vehiculoEquipo';
 import { usePaginado } from '../lib/paginado';
@@ -115,7 +116,7 @@ const Gps: React.FC = () => {
               <div className="entity-info">
                 <div className="avatar"><Satellite size={18} /></div>
                 <div className="entity-details">
-                  <h3>IMEI: {g.imei}</h3>
+                  <h3>IMEI: {g.imei} <BotonCopiar valor={g.imei} que="IMEI" /></h3>
                   <p>Modelo: {g.modelo || 'N/A'} | Vence: {formatearVencimiento(g.fecha_vencimiento)}</p>
                   <div className="vehicle-tags" style={{ marginTop: '0.4rem' }}>
                     {g.simcard && <EnlaceSim numero={g.simcard.numero} />}

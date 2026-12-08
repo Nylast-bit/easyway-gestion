@@ -7,6 +7,7 @@ import GaleriaFotos from '../components/GaleriaFotos';
 import ComprobacionWhatsGps, { UbicacionTecnico } from '../components/ComprobacionWhatsGps';
 import { formatearFecha, mensajeError, solicitarApi } from '../lib/api';
 import Paginacion from '../components/Paginacion';
+import BotonCopiar from '../components/BotonCopiar';
 import { usePaginado } from '../lib/paginado';
 import { EVENTO_APROBACIONES } from '../lib/sesion';
 
@@ -91,9 +92,9 @@ const Aprobaciones: React.FC = () => {
           <form onSubmit={aprobar}>
             <div className="cuenta-formulario">
               <p><strong>Técnico:</strong> {actual.tecnico_nombre ?? '—'} · {formatearFecha(actual.fecha_instalacion)}</p>
-              <p><strong>Cliente:</strong> {actual.cliente_nombre}{p.cliente_nuevo?.telefono ? ` · ${p.cliente_nuevo.telefono}` : ''}</p>
+              <p><strong>Cliente:</strong> {actual.cliente_nombre}{p.cliente_nuevo?.telefono ? <> · {p.cliente_nuevo.telefono} <BotonCopiar valor={p.cliente_nuevo.telefono} que="teléfono" /></> : ''}</p>
               <p><strong>Vehículo:</strong> {actual.vehiculo_descripcion}</p>
-              <p><strong>IMEI:</strong> {p.imei}{p.sim ? ` · SIM ${p.sim}` : ''}</p>
+              <p><strong>IMEI:</strong> {p.imei} <BotonCopiar valor={p.imei} que="IMEI" />{p.sim ? <> · SIM {p.sim} <BotonCopiar valor={p.sim} que="teléfono" /></> : ''}</p>
               {actual.notas && <p><strong>Notas:</strong> {actual.notas}</p>}
             </div>
             <UbicacionTecnico ubicacion={actual.ubicacion} />

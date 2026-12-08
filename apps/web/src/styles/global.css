@@ -1440,3 +1440,11 @@ a.etiqueta-enlace { text-decoration: none; cursor: pointer; }
 a.etiqueta-enlace:hover { text-decoration: underline; filter: brightness(0.95); }
 .ficha-acciones { display: flex; justify-content: flex-end; }
 .ficha-acciones .btn-secondary { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* Botón de copiar IMEI o teléfono (uno por valor) */
+.boton-copiar { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; vertical-align: middle;
+  border: 1px solid var(--border-color); border-radius: 6px; background: var(--sidebar-bg); color: var(--text-secondary); cursor: pointer; padding: 0; }
+.boton-copiar:hover { color: var(--sidebar-active); border-color: var(--sidebar-active); }
+.boton-copiar.copiado { color: #fff; background: var(--sidebar-active); border-color: var(--sidebar-active); }
+.etiqueta-copiable { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; }
+h3 .boton-copiar { margin-left: 0.25rem; }
